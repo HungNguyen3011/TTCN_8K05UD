@@ -2,33 +2,42 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['HOTEN', 'EMAIL', 'MATKHAU', 'ANHDAIDIEN', 'VAITRO', 'TRANGTHAI'])]
-#[Hidden(['MATKHAU', 'remember_token'])]
 class User extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
     protected $table = 'NGUOIDUNG';
+
     protected $primaryKey = 'MANGUOIDUNG';
+
     public const CREATED_AT = 'NGAYTAO';
+
     public const UPDATED_AT = 'NGAYCAPNHAT';
+
+    protected $fillable = ['HOTEN', 'EMAIL', 'MATKHAU', 'ANHDAIDIEN', 'TRANGTHAI'];
+
+    protected $hidden = ['MATKHAU', 'remember_token'];
 
     public function getAuthPasswordName(): string
     {
         return 'MATKHAU';
     }
+
     protected function casts(): array
     {
-        return [
-            'MATKHAU' => 'hashed',
-        ];
+        return ['MATKHAU' => 'hashed', 'NGAYXACTHUC' => 'datetime'];
+    }
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'nguoidung_vaitro', 'MANGUOIDUNG', 'MAVAITRO')
+            ->wherePivot('TRANGTHAI', 'ACTIVE')
+            ->withPivot(['MANGANVAITRO', 'NGUOIGAN', 'NGUOIGO', 'TRANGTHAI', 'NGAYGAN', 'NGAYGO']);
+    }
+
+    public function hasRole(string $role): bool
+    {
+        return $this->roles()->where('TENVAITRO', strtolower($role))->exists();
     }
 }

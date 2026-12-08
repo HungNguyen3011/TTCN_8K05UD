@@ -7,17 +7,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
-    protected $table = 'DANHMUC';
+    protected $table = 'danhmuc';
+
     protected $primaryKey = 'MADANHMUC';
+
     public const CREATED_AT = 'NGAYTAO';
+
     public const UPDATED_AT = 'NGAYCAPNHAT';
 
-    protected $fillable = [
-        'TENDANHMUC',
-        'MOTA',
-    ];
-    public function recipes(): HasMany
+    protected $fillable = ['TENDANHMUC', 'MOTA'];
+
+    public function versions(): HasMany
     {
-        return $this->hasMany(Recipe::class, 'MADANHMUC', 'MADANHMUC');
+        return $this->hasMany(RecipeVersion::class, 'MADANHMUC', 'MADANHMUC');
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 
 class LoginController extends Controller
@@ -11,39 +10,56 @@ class LoginController extends Controller
     {
         return view('login');
     }
-    public function store(Request $request){
+
+    public function store(Request $request)
+    {
         $credentials = $request->validate([
             'EMAIL' => ['required', 'email', 'max:150'],
-            'MATKHAU' => ['required','string'],
-        ],[
+            'MATKHAU' => ['required', 'string'],
+        ], [
             'EMAIL.required' => 'Vui lòng nhập email',
             'EMAIL.email' => 'Email không hợp lệ',
             'MATKHAU.required' => 'Vui lòng nhập mật khẩu',
         ]);
-        
+
         $loggedIn = auth()->attempt([
             'EMAIL' => $credentials['EMAIL'],
             'password' => $credentials['MATKHAU'],
-            'TRANGTHAI' => 'active',
         ]);
-         if (! $loggedIn) {
+        if (! $loggedIn) {
             return back()
-                ->withErrors(['EMAIL' => 'Email hoặc mật khẩu không đúng, hoặc tài khoản không hoạt động.'])
+                ->withErrors(['EMAIL' => 'Thông tin đăng nhập không chính xác.'])
+                ->onlyInput('EMAIL');
+        }
+
+        $accountStatus = auth()->user()->TRANGTHAI;
+        if (! in_array($accountStatus, ['active', 'inactive'], true)) {
+            auth()->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()
+                ->withErrors(['EMAIL' => 'Tài khoản chưa hoàn tất xác minh email.'])
                 ->onlyInput('EMAIL');
         }
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('home'));
+        $redirect = redirect()->intended(route('home'));
+        if ($accountStatus === 'inactive') {
+            return $redirect->with('account_locked_notice', 'Tài khoản đang bị khóa. Bạn chỉ có thể xem công thức cho đến khi Admin mở khóa.');
+        }
+
+        return $redirect;
     }
 
     public function destroy(Request $request)
     {
-    auth()->logout();
+        auth()->logout();
 
-    $request->session()->invalidate();
-    $request->session()->regenerateToken();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
-    return redirect()->route('home');
+        return redirect()->route('home');
     }
 }
