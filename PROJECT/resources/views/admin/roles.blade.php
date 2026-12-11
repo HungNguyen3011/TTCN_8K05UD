@@ -18,10 +18,47 @@
         @if (session('status'))<p class="notice-success" role="status">{{ session('status') }}</p>@endif
         @if ($errors->any())<div class="notice-error" role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
-        <section class="v2-stat-grid" aria-label="Tổng quan tài khoản">
-            <article class="v2-stat-card"><span>Tài khoản</span><strong>{{ number_format($accountCount) }}</strong></article>
-            <article class="v2-stat-card"><span>Moderator đang hoạt động</span><strong>{{ number_format($activeModeratorCount) }}</strong></article>
-            <article class="v2-stat-card"><span>Admin đang hoạt động</span><strong>{{ number_format($activeAdminCount) }}</strong></article>
+        <section aria-labelledby="system-summary-heading">
+            <p class="eyebrow">FR11 · THỐNG KÊ CƠ BẢN</p>
+            <h2 id="system-summary-heading">Tổng quan hệ thống</h2>
+
+            <h3>Tài khoản</h3>
+            <section class="v2-stat-grid" aria-label="Thống kê tài khoản">
+                <article class="v2-stat-card"><span>Tổng tài khoản</span><strong>{{ number_format($accountCount) }}</strong></article>
+                <article class="v2-stat-card"><span>Đang hoạt động</span><strong>{{ number_format($activeAccountCount) }}</strong></article>
+                <article class="v2-stat-card"><span>Đang khóa</span><strong>{{ number_format($lockedAccountCount) }}</strong></article>
+                <article class="v2-stat-card"><span>Moderator đang hoạt động</span><strong>{{ number_format($activeModeratorCount) }}</strong></article>
+                <article class="v2-stat-card"><span>Admin đang hoạt động</span><strong>{{ number_format($activeAdminCount) }}</strong></article>
+            </section>
+
+            <h3>Công thức</h3>
+            <section class="v2-stat-grid" aria-label="Thống kê công thức">
+                <article class="v2-stat-card"><span>Tổng công thức</span><strong>{{ number_format($recipeCount) }}</strong></article>
+                <article class="v2-stat-card"><span>Đang công khai</span><strong>{{ number_format($publishedRecipeCount) }}</strong></article>
+                <article class="v2-stat-card"><span>Bản mới nhất chờ duyệt</span><strong>{{ number_format($pendingRecipeCount) }}</strong></article>
+                <article class="v2-stat-card"><span>Bản mới nhất bị từ chối</span><strong>{{ number_format($rejectedRecipeCount) }}</strong></article>
+            </section>
+            <p class="admin-page-description">Trạng thái chờ duyệt và bị từ chối tính theo phiên bản mới nhất của mỗi công thức. Công thức đang công khai có thể đồng thời có bản mới chờ duyệt hoặc bị từ chối.</p>
+
+            <h3>Báo cáo vi phạm</h3>
+            @php
+                $reportStatusLabels = [
+                    'MOI' => 'Mới',
+                    'AN_NOI_DUNG' => 'Đã ẩn',
+                    'KHONG_VI_PHAM' => 'Không vi phạm',
+                ];
+            @endphp
+            <section class="v2-stat-grid" aria-label="Thống kê báo cáo vi phạm">
+                <article class="v2-stat-card"><span>Tổng báo cáo</span><strong>{{ number_format($reportCount) }}</strong></article>
+                @foreach ($reportStatusLabels as $status => $label)
+                    <article class="v2-stat-card"><span>{{ $label }}</span><strong>{{ number_format($reportStatusCounts[$status] ?? 0) }}</strong></article>
+                @endforeach
+                @foreach ($reportStatusCounts as $status => $count)
+                    @unless (array_key_exists($status, $reportStatusLabels))
+                        <article class="v2-stat-card"><span>{{ $status }}</span><strong>{{ number_format($count) }}</strong></article>
+                    @endunless
+                @endforeach
+            </section>
         </section>
 
         <section class="v2-table-panel">

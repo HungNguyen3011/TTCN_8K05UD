@@ -25,6 +25,35 @@ class AdminRoleController extends Controller
             ->orderBy('HOTEN')->paginate(25)->withQueryString();
 
         $accountCount = User::query()->count();
+        $activeAccountCount = User::query()->where('TRANGTHAI', 'active')->count();
+        $lockedAccountCount = User::query()->where('TRANGTHAI', 'inactive')->count();
+
+        $recipeCount = DB::table('congthuc')->count();
+        $publishedRecipeCount = DB::table('congthuc')->whereNotNull('MAPHIENBANCONGKHAI')->count();
+        $latestRecipeStatusCounts = DB::table('phienban_congthuc as latest_version')
+            ->joinSub(
+                DB::table('phienban_congthuc')
+                    ->select('MACONGTHUC')
+                    ->selectRaw('MAX(SOVERSION) as LATEST_SOVERSION')
+                    ->groupBy('MACONGTHUC'),
+                'latest',
+                fn ($join) => $join->on('latest.MACONGTHUC', '=', 'latest_version.MACONGTHUC')
+                    ->on('latest.LATEST_SOVERSION', '=', 'latest_version.SOVERSION')
+            )
+            ->select('latest_version.TRANGTHAI as TRANGTHAI')
+            ->selectRaw('COUNT(*) as TOTAL')
+            ->groupBy('latest_version.TRANGTHAI')
+            ->pluck('TOTAL', 'TRANGTHAI');
+        $pendingRecipeCount = (int) ($latestRecipeStatusCounts['CHO_DUYET'] ?? 0);
+        $rejectedRecipeCount = (int) ($latestRecipeStatusCounts['TU_CHOI'] ?? 0);
+
+        $reportCount = DB::table('baocaovipham')->count();
+        $reportStatusCounts = DB::table('baocaovipham')
+            ->select('TRANGTHAI')
+            ->selectRaw('COUNT(*) as TOTAL')
+            ->groupBy('TRANGTHAI')
+            ->pluck('TOTAL', 'TRANGTHAI');
+
         $activeModeratorCount = DB::table('nguoidung_vaitro as assignment')
             ->join('vaitro as role', 'role.MAVAITRO', '=', 'assignment.MAVAITRO')
             ->join('nguoidung as user', 'user.MANGUOIDUNG', '=', 'assignment.MANGUOIDUNG')
@@ -42,7 +71,21 @@ class AdminRoleController extends Controller
             ->distinct('assignment.MANGUOIDUNG')
             ->count('assignment.MANGUOIDUNG');
 
-        return view('admin.roles', compact('users', 'search', 'accountCount', 'activeModeratorCount', 'activeAdminCount'));
+        return view('admin.roles', compact(
+            'users',
+            'search',
+            'accountCount',
+            'activeAccountCount',
+            'lockedAccountCount',
+            'activeModeratorCount',
+            'activeAdminCount',
+            'recipeCount',
+            'publishedRecipeCount',
+            'pendingRecipeCount',
+            'rejectedRecipeCount',
+            'reportCount',
+            'reportStatusCounts'
+        ));
     }
 
     public function assignModerator(Request $request): RedirectResponse
