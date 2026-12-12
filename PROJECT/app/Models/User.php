@@ -7,7 +7,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class User extends Authenticatable
 {
-    protected $table = 'NGUOIDUNG';
+    protected $table = 'nguoidung';
 
     protected $primaryKey = 'MANGUOIDUNG';
 
