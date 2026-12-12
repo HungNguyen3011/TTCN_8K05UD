@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AuthMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -20,32 +20,35 @@ class PasswordResetController extends Controller
 
     public function sendLink(Request $request): RedirectResponse
     {
-        if (config('mail.default') !== 'smtp') {
+        if (! AuthMail::available()) {
             return back()->withErrors(['EMAIL' => 'Hiện chưa thể gửi hướng dẫn đặt lại mật khẩu. Vui lòng thử lại sau.'])->withInput($request->only('EMAIL'));
         }
         $data = $request->validate(['EMAIL' => ['required', 'email', 'max:150']]);
         $email = mb_strtolower($data['EMAIL']);
         $user = User::query()->where('EMAIL', $email)->where('TRANGTHAI', 'active')->first();
         if ($user) {
-            $token = bin2hex(random_bytes(32));
-            $now = now();
-            DB::table('datlaimatkhau')->where('MANGUOIDUNG', $user->MANGUOIDUNG)->whereNull('NGAYSUDUNG')
-                ->update(['NGAYSUDUNG' => $now]);
-            DB::table('datlaimatkhau')->insert([
-                'MANGUOIDUNG' => $user->MANGUOIDUNG,
-                'TOKEN_HASH' => Hash::make($token),
-                'NGAYTAO' => $now,
-                'NGAYHETHAN' => $now->copy()->addMinutes(15),
-            ]);
-            $url = route('password.reset.form', ['token' => $token, 'email' => $email]);
             try {
-                Mail::raw("Dùng liên kết sau trong 15 phút để đặt lại mật khẩu: {$url}", function ($message) use ($email): void {
-                    $message->to($email)->subject('Đặt lại mật khẩu Bếp Nhà');
+                DB::transaction(function () use ($user, $email): void {
+                    $lockedUser = User::query()->whereKey($user->getKey())->where('TRANGTHAI', 'active')->lockForUpdate()->first();
+                    if (! $lockedUser) {
+                        return;
+                    }
+
+                    $token = bin2hex(random_bytes(32));
+                    $now = now();
+                    DB::table('datlaimatkhau')->where('MANGUOIDUNG', $lockedUser->MANGUOIDUNG)->whereNull('NGAYSUDUNG')
+                        ->update(['NGAYSUDUNG' => $now]);
+                    DB::table('datlaimatkhau')->insert([
+                        'MANGUOIDUNG' => $lockedUser->MANGUOIDUNG,
+                        'TOKEN_HASH' => Hash::make($token),
+                        'NGAYTAO' => $now,
+                        'NGAYHETHAN' => $now->copy()->addMinutes(15),
+                    ]);
+                    $url = route('password.reset.form', ['token' => $token, 'email' => $email]);
+                    AuthMail::send($email, 'Đặt lại mật khẩu Bếp Nhà', "Dùng liên kết sau trong 15 phút để đặt lại mật khẩu: {$url}");
                 });
             } catch (\Throwable $exception) {
                 report($exception);
-
-                return back()->withErrors(['EMAIL' => 'Chưa thể gửi email đặt lại mật khẩu. Vui lòng thử lại sau.']);
             }
         }
 

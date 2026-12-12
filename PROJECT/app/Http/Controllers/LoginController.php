@@ -22,6 +22,8 @@ class LoginController extends Controller
             'MATKHAU.required' => 'Vui lòng nhập mật khẩu',
         ]);
 
+        $credentials['EMAIL'] = mb_strtolower($credentials['EMAIL']);
+
         $loggedIn = auth()->attempt([
             'EMAIL' => $credentials['EMAIL'],
             'password' => $credentials['MATKHAU'],
@@ -37,6 +39,13 @@ class LoginController extends Controller
             auth()->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+
+            if ($accountStatus === 'pending') {
+                $request->session()->put('pending_email_verification', $credentials['EMAIL']);
+
+                return redirect()->route('verification.notice', ['email' => $credentials['EMAIL']])
+                    ->with('status', 'Tài khoản đang chờ xác minh. Bạn có thể yêu cầu gửi lại mã.');
+            }
 
             return back()
                 ->withErrors(['EMAIL' => 'Tài khoản chưa hoàn tất xác minh email.'])

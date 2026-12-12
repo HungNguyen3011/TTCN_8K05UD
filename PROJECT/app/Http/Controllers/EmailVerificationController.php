@@ -3,12 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AuthMail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
 class EmailVerificationController extends Controller
@@ -25,6 +26,11 @@ class EmailVerificationController extends Controller
             'OTP' => ['required', 'digits:6'],
         ]);
         $email = mb_strtolower($data['EMAIL']);
+
+        if ($request->session()->get('pending_email_verification') !== $email) {
+            return back()->withErrors(['OTP' => 'Hãy mở lại trang xác minh bằng trình duyệt đã đăng ký.'])
+                ->withInput($request->only('EMAIL'));
+        }
 
         $result = DB::transaction(function () use ($email, $data): string {
             $otp = DB::table('otp_email')->where('EMAIL', $email)->where('TRANGTHAI', 'CHO_XAC_THUC')
@@ -51,12 +57,12 @@ class EmailVerificationController extends Controller
                 return $attempts >= 5 ? 'locked' : 'invalid';
             }
 
-            $user = User::query()->where('EMAIL', $email)->lockForUpdate()->first();
+            $user = User::query()->where('EMAIL', $email)->where('TRANGTHAI', 'pending')->lockForUpdate()->first();
             if (! $user) {
                 return 'missing';
             }
             DB::table('otp_email')->where('MAOTP', $otp->MAOTP)->update(['TRANGTHAI' => 'DA_XAC_THUC']);
-            $user->update(['NGAYXACTHUC' => now(), 'TRANGTHAI' => 'active']);
+            $user->forceFill(['NGAYXACTHUC' => now(), 'TRANGTHAI' => 'active'])->save();
 
             return 'verified';
         });
@@ -73,6 +79,7 @@ class EmailVerificationController extends Controller
         }
 
         $user = User::query()->where('EMAIL', $email)->firstOrFail();
+        $request->session()->forget('pending_email_verification');
         Auth::login($user);
         $request->session()->regenerate();
 
@@ -81,35 +88,51 @@ class EmailVerificationController extends Controller
 
     public function resend(Request $request): RedirectResponse
     {
-        if (config('mail.default') !== 'smtp') {
+        if (! AuthMail::available()) {
             return back()->withErrors(['OTP' => 'Hiện chưa thể gửi mã xác minh. Vui lòng thử lại sau.'])->withInput($request->only('EMAIL'));
         }
         $data = $request->validate(['EMAIL' => ['required', 'email', 'max:150']]);
         $email = mb_strtolower($data['EMAIL']);
-        $user = User::query()->where('EMAIL', $email)->where('TRANGTHAI', 'pending')->first();
-        if (! $user) {
-            return back()->with('status', 'Nếu tài khoản đang chờ xác minh, mã mới sẽ được gửi đến email đã đăng ký.');
+        if ($request->session()->get('pending_email_verification') !== $email) {
+            return back()->withErrors(['OTP' => 'Hãy mở lại trang xác minh bằng trình duyệt đã đăng ký.'])
+                ->withInput($request->only('EMAIL'));
         }
-        $lastSent = DB::table('otp_email')->where('EMAIL', $email)->max('NGAYGUIGAN');
-        if ($lastSent && now()->diffInSeconds($lastSent) < 60) {
-            return back()->withErrors(['OTP' => 'Vui lòng chờ 60 giây trước khi yêu cầu gửi mã mới.']);
-        }
+
         try {
-            $code = (string) random_int(100000, 999999);
-            $now = now();
-            DB::table('otp_email')->where('EMAIL', $email)->where('TRANGTHAI', 'CHO_XAC_THUC')->update(['TRANGTHAI' => 'HET_HAN']);
-            DB::table('otp_email')->insert([
-                'EMAIL' => $email, 'MAOTP_HASH' => Hash::make($code),
-                'SOLANSAI' => 0, 'NGAYGUIGAN' => $now, 'NGAYHETHAN' => $now->copy()->addMinutes(5),
-                'TRANGTHAI' => 'CHO_XAC_THUC', 'NGAYTAO' => $now,
-            ]);
-            Mail::raw("Mã xác minh Bếp Nhà của bạn là {$code}. Mã có hiệu lực trong 5 phút.", function ($message) use ($email): void {
-                $message->to($email)->subject('Mã xác minh tài khoản Bếp Nhà');
+            $sent = DB::transaction(function () use ($email): string {
+                $user = User::query()->where('EMAIL', $email)->where('TRANGTHAI', 'pending')->lockForUpdate()->first();
+                if (! $user) {
+                    return 'missing';
+                }
+
+                $lastSent = DB::table('otp_email')->where('EMAIL', $email)->max('NGAYGUIGAN');
+                if ($lastSent && Carbon::parse($lastSent)->greaterThan(now()->subSeconds(60))) {
+                    return 'wait';
+                }
+
+                $code = (string) random_int(100000, 999999);
+                $now = now();
+                DB::table('otp_email')->where('EMAIL', $email)->where('TRANGTHAI', 'CHO_XAC_THUC')->update(['TRANGTHAI' => 'HET_HAN']);
+                DB::table('otp_email')->insert([
+                    'EMAIL' => $email, 'MAOTP_HASH' => Hash::make($code),
+                    'SOLANSAI' => 0, 'NGAYGUIGAN' => $now, 'NGAYHETHAN' => $now->copy()->addMinutes(5),
+                    'TRANGTHAI' => 'CHO_XAC_THUC', 'NGAYTAO' => $now,
+                ]);
+                AuthMail::send($email, 'Mã xác minh tài khoản Bếp Nhà', "Mã xác minh Bếp Nhà của bạn là {$code}. Mã có hiệu lực trong 5 phút.");
+
+                return 'sent';
             });
         } catch (\Throwable $exception) {
             report($exception);
 
             return back()->withErrors(['OTP' => 'Chưa thể gửi email xác minh. Vui lòng thử lại sau.']);
+        }
+
+        if ($sent === 'wait') {
+            return back()->withErrors(['OTP' => 'Vui lòng chờ 60 giây trước khi yêu cầu gửi mã mới.']);
+        }
+        if ($sent === 'missing') {
+            return back()->with('status', 'Nếu tài khoản đang chờ xác minh, mã mới sẽ được gửi đến email đã đăng ký.');
         }
 
         return back()->with('status', 'Mã xác minh mới đã được gửi. Mã trước đó không còn hiệu lực.');
