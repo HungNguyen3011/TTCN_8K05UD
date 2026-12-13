@@ -4,10 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Bếp Nhà | Công thức ngon mỗi ngày</title>
+    @include('partials.recipe-morph')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="home-page">
-    @include('partials.header')
+    @include('partials.header', ['navigationCategories' => $categories])
     <main class="home-main">
         @if (session('status'))<p class="container home-flash" role="status">{{ session('status') }}</p>@endif
         @if ($errors->any())
@@ -20,12 +21,12 @@
                 <h1>Nấu ngon mỗi ngày, cùng nhau chia sẻ.</h1>
                 <p class="home-hero-description">Khám phá công thức từ những căn bếp thật và những người yêu nấu ăn.</p>
                 <strong class="home-search-label">Hôm nay bạn muốn nấu gì?</strong>
-                <form id="bo-loc" class="home-search-form" action="{{ route('home') }}" method="GET">
+                <form id="bo-loc" class="home-search-form" action="{{ route('home') }}#cong-thuc" method="GET">
                     @if ($showAll)<input type="hidden" name="all" value="1">@endif
-                    <label class="home-search-input"><span aria-hidden="true">⌕</span><input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Tên món hoặc nguyên liệu..." aria-label="Tên món hoặc nguyên liệu"></label>
+                    <label class="home-search-input"><svg class="home-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Tên món hoặc nguyên liệu..." aria-label="Tên món hoặc nguyên liệu"></label>
                     <label class="home-category-select"><span class="sr-only">Danh mục</span><select name="category"><option value="">Tất cả danh mục</option>@foreach ($categories as $category)<option value="{{ $category->MADANHMUC }}" @selected(($filters['category'] ?? '') == $category->MADANHMUC)>{{ $category->TENDANHMUC }}</option>@endforeach</select></label>
-                    <button type="submit"><span aria-hidden="true">⌕</span> Tìm công thức</button>
-                    <details class="home-more-filters">
+                    <button type="submit">Tìm công thức</button>
+                    <details class="home-more-filters" @if (($filters['max_time'] ?? '') || ($filters['difficulty'] ?? '')) open @endif>
                         <summary>Bộ lọc nâng cao</summary>
                         <div>
                             <label>Thời gian tối đa (phút)<input type="number" name="max_time" min="1" value="{{ $filters['max_time'] ?? '' }}" placeholder="Ví dụ: 30"></label>
@@ -60,7 +61,7 @@
                         <article class="home-recipe-card">
                             <div class="home-recipe-image-wrap">
                                 <a href="{{ route('recipes.show', $recipe) }}" aria-label="Xem {{ $recipe->TENCONGTHUC }}">
-                                    @if ($recipe->HINHANH)<img class="home-recipe-image" src="{{ asset($recipe->HINHANH) }}" alt="{{ $recipe->TENCONGTHUC }}" loading="lazy">@else<div class="home-recipe-image home-recipe-image-empty">Chưa có ảnh</div>@endif
+                                    @if ($recipe->HINHANH)<img class="home-recipe-image" data-recipe-morph-image="{{ route('recipes.show', $recipe, false) }}" src="{{ asset($recipe->HINHANH) }}" alt="{{ $recipe->TENCONGTHUC }}" loading="lazy">@else<div class="home-recipe-image home-recipe-image-empty">Chưa có ảnh</div>@endif
                                 </a>
                                 <span class="home-recipe-tag">{{ $recipe->category?->TENDANHMUC ?? 'Công thức' }}</span>
                                 @auth

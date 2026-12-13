@@ -6,7 +6,20 @@
 
         <nav class="site-nav-links" aria-label="Điều hướng chính">
             <a class="{{ request()->routeIs('home') ? 'active' : '' }}" href="{{ route('home') }}">Khám phá</a>
-            <a href="{{ route('home') }}#bo-loc">Danh mục</a>
+            <details class="category-menu" data-category-menu>
+                <summary>
+                    Danh mục
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+                </summary>
+                <div class="category-popover">
+                    <ul class="category-menu-list">
+                        <li><a href="{{ route('home', ['all' => 1]) }}#cong-thuc">Tất cả công thức</a></li>
+                        @foreach ($navigationCategories as $category)
+                            <li><a href="{{ route('home', ['category' => $category->MADANHMUC]) }}#cong-thuc">{{ $category->TENDANHMUC }}</a></li>
+                        @endforeach
+                    </ul>
+                </div>
+            </details>
         </nav>
 
         <form class="site-search" action="{{ route('home') }}" method="GET">
