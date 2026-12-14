@@ -32,7 +32,7 @@ class EmailVerificationController extends Controller
                 ->withInput($request->only('EMAIL'));
         }
 
-        $result = DB::transaction(function () use ($email, $data): string {
+        $message = DB::transaction(function () use ($email, $data): ?string {
             $otp = DB::table('otp_email')->where('EMAIL', $email)->where('TRANGTHAI', 'CHO_XAC_THUC')
                 ->orderByDesc('MAOTP')->lockForUpdate()->first();
             if (! $otp || now()->greaterThan($otp->NGAYHETHAN)) {
@@ -40,12 +40,12 @@ class EmailVerificationController extends Controller
                     DB::table('otp_email')->where('MAOTP', $otp->MAOTP)->update(['TRANGTHAI' => 'HET_HAN']);
                 }
 
-                return 'expired';
+                return 'Mã OTP đã hết hạn hoặc không còn hiệu lực. Hãy gửi mã mới.';
             }
             if ((int) $otp->SOLANSAI >= 5) {
                 DB::table('otp_email')->where('MAOTP', $otp->MAOTP)->update(['TRANGTHAI' => 'KHOA']);
 
-                return 'locked';
+                return 'Mã OTP đã bị khóa sau 5 lần nhập sai. Hãy gửi mã mới.';
             }
             if (! Hash::check($data['OTP'], $otp->MAOTP_HASH)) {
                 $attempts = (int) $otp->SOLANSAI + 1;
@@ -54,27 +54,22 @@ class EmailVerificationController extends Controller
                     'TRANGTHAI' => $attempts >= 5 ? 'KHOA' : 'CHO_XAC_THUC',
                 ]);
 
-                return $attempts >= 5 ? 'locked' : 'invalid';
+                return $attempts >= 5
+                    ? 'Mã OTP đã bị khóa sau 5 lần nhập sai. Hãy gửi mã mới.'
+                    : 'Mã OTP không đúng. Bạn còn '.(5 - $attempts).' lượt thử.';
             }
 
             $user = User::query()->where('EMAIL', $email)->where('TRANGTHAI', 'pending')->lockForUpdate()->first();
             if (! $user) {
-                return 'missing';
+                return 'Không tìm thấy tài khoản cần xác minh.';
             }
             DB::table('otp_email')->where('MAOTP', $otp->MAOTP)->update(['TRANGTHAI' => 'DA_XAC_THUC']);
             $user->forceFill(['NGAYXACTHUC' => now(), 'TRANGTHAI' => 'active'])->save();
 
-            return 'verified';
+            return null;
         });
 
-        if ($result !== 'verified') {
-            $message = match ($result) {
-                'locked' => 'Mã OTP đã bị khóa sau 5 lần nhập sai. Hãy gửi mã mới.',
-                'invalid' => 'Mã OTP không đúng. Bạn còn số lần thử trước khi mã bị khóa.',
-                'missing' => 'Không tìm thấy tài khoản cần xác minh.',
-                default => 'Mã OTP đã hết hạn hoặc không còn hiệu lực. Hãy gửi mã mới.',
-            };
-
+        if ($message !== null) {
             return back()->withErrors(['OTP' => $message])->withInput($request->only('EMAIL'));
         }
 
