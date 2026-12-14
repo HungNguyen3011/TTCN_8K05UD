@@ -125,6 +125,76 @@
             </div>
             <div class="v2-pagination">{{ $users->links() }}</div>
         </section>
+        <section class="v2-table-panel" id="lich-su-xu-ly" aria-labelledby="moderation-history-heading">
+            <div class="v2-panel-heading">
+                <h2 id="moderation-history-heading">Lịch sử xử lý</h2>
+            </div>
+            <div class="v2-panel-heading">
+                <form class="v2-search-form" style="flex-wrap: wrap" method="GET" action="{{ route('admin.roles.index') }}#lich-su-xu-ly">
+                    @if ($search !== '')
+                        <input type="hidden" name="account" value="{{ $search }}">
+                    @endif
+                    <label for="history-moderator">Moderator</label>
+                    <select id="history-moderator" name="history_moderator" required style="max-width: 100%">
+                        <option value="">Chọn Moderator</option>
+                        @foreach ($moderators as $moderator)
+                            <option value="{{ $moderator->MANGUOIDUNG }}" @selected($selectedModerator?->MANGUOIDUNG === $moderator->MANGUOIDUNG)>{{ $moderator->HOTEN }} · {{ $moderator->EMAIL }}</option>
+                        @endforeach
+                    </select>
+                    <label for="history-from">Từ ngày</label>
+                    <input id="history-from" name="history_from" type="date" value="{{ old('history_from', $historyFrom) }}">
+                    <label for="history-to">Đến ngày</label>
+                    <input id="history-to" name="history_to" type="date" value="{{ old('history_to', $historyTo) }}">
+                    <button type="submit">Lọc</button>
+                    @if ($selectedModerator || request()->filled('history_moderator'))
+                        <a href="{{ route('admin.roles.index', array_filter(['account' => $search])) }}#lich-su-xu-ly">Xóa bộ lọc</a>
+                    @endif
+                </form>
+            </div>
+            @if ($selectedModerator)
+                @php
+                    $resultLabels = [
+                        'DA_DUYET' => 'Đã duyệt',
+                        'TU_CHOI' => 'Từ chối',
+                        'AN_NOI_DUNG' => 'Ẩn nội dung',
+                        'KHONG_VI_PHAM' => 'Không vi phạm',
+                        'GIU_QUYET_DINH' => 'Giữ quyết định ban đầu',
+                        'THAY_DOI_QUYET_DINH' => 'Thay đổi quyết định ban đầu',
+                    ];
+                @endphp
+                <div class="v2-table-scroll">
+                    <table class="v2-data-table">
+                        <thead><tr><th scope="col">Loại</th><th scope="col">Hồ sơ</th><th scope="col">Kết quả</th><th scope="col">Thời điểm (giờ Việt Nam)</th></tr></thead>
+                        <tbody>
+                        @forelse ($moderationHistory as $entry)
+                            <tr>
+                                <td>{{ ['CONGTHUC' => 'Công thức', 'BAOCAO' => 'Báo cáo vi phạm', 'KHANGNGHI' => 'Kháng nghị'][$entry->LOAICONGVIEC] }}</td>
+                                <td>
+                                    @if ($entry->LOAICONGVIEC === 'CONGTHUC')
+                                        Phiên bản #{{ $entry->MAPHIENBAN }}{{ $entry->TENCONGTHUC ? ' · '.$entry->TENCONGTHUC : '' }}
+                                    @elseif ($entry->LOAICONGVIEC === 'BAOCAO')
+                                        Báo cáo #{{ $entry->MABAOCAO }}
+                                    @else
+                                        Kháng nghị #{{ $entry->MAKHANGNGHI }}
+                                    @endif
+                                </td>
+                                <td>{{ $resultLabels[$entry->KETLUAN] ?? $entry->KETLUAN }}</td>
+                                <td>{{ \Illuminate\Support\Carbon::parse($entry->NGAYXULY, 'UTC')->setTimezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i') }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4">Không có quyết định xử lý trong khoảng đã chọn.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                <div class="v2-pagination">{{ $moderationHistory->links() }}</div>
+            @elseif (request()->filled('history_moderator'))
+                <div class="v2-panel-heading"><p>Không tìm thấy Moderator đã chọn.</p></div>
+            @else
+                <div class="v2-panel-heading"><p>Chọn Moderator để xem lịch sử xử lý.</p></div>
+            @endif
+        </section>
+
     </main>
 </body>
 </html>
