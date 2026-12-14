@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $version->TENCONGTHUC }} | Bếp Nhà</title>
+    @if ($version->HINHANH)<link rel="preload" as="image" href="{{ asset($version->HINHANH) }}">@endif
+    @include('partials.recipe-morph')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="workspace-page recipe-detail-page">
@@ -26,7 +28,7 @@
                         <p>{{ $version->MOTA ?: 'Chưa có mô tả cho công thức này.' }}</p>
                     </header>
                     @if ($version->HINHANH)
-                        <img class="recipe-detail-image" src="{{ asset($version->HINHANH) }}" alt="{{ $version->TENCONGTHUC }}">
+                        <img class="recipe-detail-image" data-recipe-morph-detail="{{ route('home', [], false) }}" data-recipe-morph-image="{{ route('recipes.show', $recipe, false) }}" src="{{ asset($version->HINHANH) }}" alt="{{ $version->TENCONGTHUC }}">
                     @else
                         <div class="recipe-detail-image recipe-detail-image-empty" role="img" aria-label="Chưa có ảnh minh họa">Chưa có ảnh minh họa</div>
                     @endif

@@ -121,9 +121,49 @@ document.querySelectorAll('[data-recipe-carousel]').forEach((carousel) => {
         next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 1;
     };
 
-    previous.addEventListener('click', () => track.scrollBy({ left: -track.clientWidth * 0.9, behavior: 'smooth' }));
-    next.addEventListener('click', () => track.scrollBy({ left: track.clientWidth * 0.9, behavior: 'smooth' }));
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const scrollRecipes = (direction) => track.scrollBy({
+        left: direction * track.clientWidth * 0.9,
+        behavior: reducedMotion.matches ? 'instant' : 'smooth',
+    });
+    previous.addEventListener('click', () => scrollRecipes(-1));
+    next.addEventListener('click', () => scrollRecipes(1));
     track.addEventListener('scroll', updateControls, { passive: true });
     window.addEventListener('resize', updateControls);
     updateControls();
 });
+
+const categoryMenu = document.querySelector('[data-category-menu]');
+if (categoryMenu) {
+    const summary = categoryMenu.querySelector('summary');
+    const hover = window.matchMedia('(hover: hover) and (pointer: fine)');
+    let closeTimer;
+    const close = () => {
+        clearTimeout(closeTimer);
+        categoryMenu.open = false;
+    };
+
+    categoryMenu.addEventListener('pointerenter', (event) => {
+        if (!hover.matches || event.pointerType !== 'mouse') return;
+        clearTimeout(closeTimer);
+        categoryMenu.open = true;
+    });
+    categoryMenu.addEventListener('pointerleave', (event) => {
+        if (!hover.matches || event.pointerType !== 'mouse') return;
+        closeTimer = setTimeout(() => {
+            if (!categoryMenu.querySelector(':focus-visible')) close();
+        }, 140);
+    });
+    categoryMenu.addEventListener('focusout', (event) => {
+        if (!categoryMenu.contains(event.relatedTarget) && !categoryMenu.matches(':hover')) close();
+    });
+    document.addEventListener('pointerdown', (event) => {
+        if (!categoryMenu.contains(event.target)) close();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !categoryMenu.open) return;
+        if (categoryMenu.contains(document.activeElement)) summary.focus();
+        close();
+    });
+    categoryMenu.querySelectorAll('a').forEach((link) => link.addEventListener('click', close));
+}

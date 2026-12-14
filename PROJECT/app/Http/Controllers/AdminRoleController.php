@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -15,6 +17,9 @@ class AdminRoleController extends Controller
         $this->ensureAdmin($request);
         $validated = $request->validate([
             'account' => ['nullable', 'string', 'max:150'],
+            'history_moderator' => ['nullable', 'integer', 'min:1'],
+            'history_from' => ['nullable', 'date_format:Y-m-d'],
+            'history_to' => ['nullable', 'date_format:Y-m-d', ...($request->filled('history_from') ? ['after_or_equal:history_from'] : [])],
         ]);
         $search = trim((string) ($validated['account'] ?? ''));
         $users = User::query()->with('roles')
@@ -71,6 +76,22 @@ class AdminRoleController extends Controller
             ->distinct('assignment.MANGUOIDUNG')
             ->count('assignment.MANGUOIDUNG');
 
+        $moderators = User::query()
+            ->whereExists(function ($query): void {
+                $query->selectRaw('1')
+                    ->from('nguoidung_vaitro as assignment')
+                    ->join('vaitro as role', 'role.MAVAITRO', '=', 'assignment.MAVAITRO')
+                    ->whereColumn('assignment.MANGUOIDUNG', (new User)->qualifyColumn('MANGUOIDUNG'))
+                    ->where('role.TENVAITRO', 'moderator');
+            })
+            ->orderBy('HOTEN')->orderBy('MANGUOIDUNG')->get(['MANGUOIDUNG', 'HOTEN', 'EMAIL']);
+        $selectedModerator = $moderators->firstWhere('MANGUOIDUNG', $validated['history_moderator'] ?? null);
+        $historyFrom = $validated['history_from'] ?? null;
+        $historyTo = $validated['history_to'] ?? null;
+        $moderationHistory = $selectedModerator
+            ? $this->moderationHistory((int) $selectedModerator->MANGUOIDUNG, $historyFrom, $historyTo)
+            : null;
+
         return view('admin.roles', compact(
             'users',
             'search',
@@ -84,8 +105,41 @@ class AdminRoleController extends Controller
             'pendingRecipeCount',
             'rejectedRecipeCount',
             'reportCount',
-            'reportStatusCounts'
+            'reportStatusCounts',
+            'moderators',
+            'selectedModerator',
+            'historyFrom',
+            'historyTo',
+            'moderationHistory'
         ));
+    }
+
+    private function moderationHistory(int $moderatorId, ?string $from, ?string $to): LengthAwarePaginator
+    {
+        $decisions = DB::table('quyetdinhkiemduyet as decision')
+            ->join('congvieckiemduyet as task', 'task.MACONGVIEC', '=', 'decision.MACONGVIEC')
+            ->leftJoin('phienban_congthuc as version', 'version.MAPHIENBAN', '=', 'task.MAPHIENBAN')
+            ->where('decision.NGUOIXULY', $moderatorId)
+            ->whereIn('task.LOAICONGVIEC', ['CONGTHUC', 'BAOCAO'])
+            ->select([
+                'task.MACONGVIEC', 'task.LOAICONGVIEC', 'task.MAPHIENBAN', 'task.MABAOCAO',
+                'task.MAKHANGNGHI', 'version.TENCONGTHUC', 'decision.KETLUAN',
+                'decision.NGAYQUYETDINH as NGAYXULY',
+            ]);
+
+        $appeals = DB::table('xemxetkhangnghi as review')
+            ->join('congvieckiemduyet as task', 'task.MAKHANGNGHI', '=', 'review.MAKHANGNGHI')
+            ->where('review.NGUOIXEMXET', $moderatorId)
+            ->where('task.LOAICONGVIEC', 'KHANGNGHI')
+            ->select(['task.MACONGVIEC', 'task.LOAICONGVIEC', 'task.MAPHIENBAN', 'task.MABAOCAO', 'task.MAKHANGNGHI'])
+            ->selectRaw('NULL as TENCONGTHUC')
+            ->addSelect(['review.KETLUAN', 'review.NGAYKETLUAN as NGAYXULY']);
+
+        return DB::query()->fromSub($decisions->unionAll($appeals), 'history')
+            ->when($from, fn ($query) => $query->where('NGAYXULY', '>=', Carbon::parse($from, 'Asia/Ho_Chi_Minh')->startOfDay()->utc()))
+            ->when($to, fn ($query) => $query->where('NGAYXULY', '<', Carbon::parse($to, 'Asia/Ho_Chi_Minh')->addDay()->startOfDay()->utc()))
+            ->orderByDesc('NGAYXULY')->orderByDesc('MACONGVIEC')
+            ->paginate(15, ['*'], 'history_page')->withQueryString()->fragment('lich-su-xu-ly');
     }
 
     public function assignModerator(Request $request): RedirectResponse
