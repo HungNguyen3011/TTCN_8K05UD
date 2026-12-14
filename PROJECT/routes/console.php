@@ -8,10 +8,10 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-$mode = config('moderation.expiry_mode');
+$mode = getenv('MODERATION_EXPIRY_MODE') ?: 'off';
 if ($mode === 'qa') {
-    $taskId = filter_var(config('moderation.expiry_task_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    $appealId = filter_var(config('moderation.expiry_appeal_id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $taskId = filter_var(getenv('MODERATION_EXPIRY_TASK_ID'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $appealId = filter_var(getenv('MODERATION_EXPIRY_APPEAL_ID'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
     if ($taskId && $appealId) {
         Schedule::command('moderation:release-expired', ['--task-id' => $taskId, '--appeal-id' => $appealId])

@@ -13,6 +13,7 @@ case "${MODERATION_EXPIRY_MODE:-off}" in
     *) echo "Invalid MODERATION_EXPIRY_MODE." >&2; exit 1 ;;
 esac
 
+echo "Starting Laravel scheduler (mode: $MODERATION_EXPIRY_MODE)."
 php artisan schedule:work --no-interaction &
 scheduler_pid=$!
 docker-php-entrypoint --config /Caddyfile --adapter caddyfile 2>&1 &
