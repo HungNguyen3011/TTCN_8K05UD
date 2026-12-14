@@ -70,7 +70,12 @@ class ProfileController extends Controller
     {
         $data = $request->validate([
             'HOTEN' => ['required', 'string', 'max:100'],
-            'ANHDAIDIEN' => ['nullable', 'image', 'max:2048'],
+            'ANHDAIDIEN' => ['bail', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+        ], [
+            'ANHDAIDIEN.image' => 'Ảnh đại diện phải là tệp JPG, PNG hoặc WebP.',
+            'ANHDAIDIEN.mimes' => 'Ảnh đại diện phải là tệp JPG, PNG hoặc WebP.',
+            'ANHDAIDIEN.max' => 'Ảnh đại diện không được vượt quá 8 MB.',
+            'ANHDAIDIEN.uploaded' => 'Không thể tải ảnh đại diện lên. Vui lòng chọn ảnh JPG, PNG hoặc WebP không quá 8 MB.',
         ]);
         $user = $request->user();
         $oldAvatar = $user->ANHDAIDIEN;
