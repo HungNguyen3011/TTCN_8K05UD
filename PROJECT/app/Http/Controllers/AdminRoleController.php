@@ -123,7 +123,7 @@ class AdminRoleController extends Controller
             ->whereIn('task.LOAICONGVIEC', ['CONGTHUC', 'BAOCAO'])
             ->select([
                 'task.MACONGVIEC', 'task.LOAICONGVIEC', 'task.MAPHIENBAN', 'task.MABAOCAO',
-                'task.MAKHANGNGHI', 'version.TENCONGTHUC', 'decision.KETLUAN',
+                'task.MAKHANGNGHI', DB::raw('COALESCE(version.TENCONGTHUC, task.TENCONGTHUCDAXOA) as TENCONGTHUC'), 'decision.KETLUAN',
                 'decision.NGAYQUYETDINH as NGAYXULY',
             ]);
 

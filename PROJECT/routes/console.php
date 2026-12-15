@@ -9,3 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('moderation:release-expired')->everyMinute()->withoutOverlapping();
+
+if (config('rejected_recipes.purge_enabled')) {
+    Schedule::command('moderation:purge-rejected-versions')->everyMinute()->withoutOverlapping();
+}
