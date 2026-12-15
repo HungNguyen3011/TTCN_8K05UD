@@ -15,6 +15,8 @@ return [
 
     'name' => env('APP_NAME', 'BepNha'),
 
+    'build_commit' => env('RAILWAY_GIT_COMMIT_SHA'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

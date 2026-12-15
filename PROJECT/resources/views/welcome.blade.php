@@ -102,5 +102,12 @@
             </div>
         </section>
     </main>
+
+    @php($buildCommit = config('app.build_commit'))
+    @if (is_string($buildCommit) && preg_match('/^[0-9a-f]{40}$/D', $buildCommit) === 1)
+        <footer style="padding: 12px 16px 20px; text-align: center; color: #6b7280; font-size: 0.6875rem;">
+            ID: <code>{{ substr($buildCommit, 0, 7) }}</code>
+        </footer>
+    @endif
 </body>
 </html>
