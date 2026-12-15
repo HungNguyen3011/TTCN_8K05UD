@@ -108,7 +108,9 @@ class RecipeVersionController extends Controller
         try {
             DB::transaction(function () use ($data, $request, $recipe, $image): void {
                 $lockedRecipe = Recipe::query()->lockForUpdate()->findOrFail($recipe->MACONGTHUC);
-                $versionNumber = ((int) $lockedRecipe->versions()->max('SOVERSION')) + 1;
+                $lastPurgedVersion = DB::table('congvieckiemduyet')
+                ->where('MACONGTHUCDAXOA', $lockedRecipe->MACONGTHUC)->max('SOPHIENBANDAXOA');
+            $versionNumber = max((int) $lockedRecipe->versions()->max('SOVERSION'), (int) $lastPurgedVersion) + 1;
                 $version = $lockedRecipe->versions()->create([
                     'NGUOISUADOI' => $request->user()->MANGUOIDUNG,
                     'SOVERSION' => $versionNumber,

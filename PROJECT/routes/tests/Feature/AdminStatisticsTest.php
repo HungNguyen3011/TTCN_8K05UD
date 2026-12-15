@@ -164,6 +164,7 @@ class AdminStatisticsTest extends TestCase
             $table->increments('MACONGVIEC');
             $table->string('LOAICONGVIEC');
             $table->unsignedInteger('MAPHIENBAN')->nullable();
+            $table->string('TENCONGTHUCDAXOA')->nullable();
             $table->unsignedInteger('MABAOCAO')->nullable();
             $table->unsignedInteger('MAKHANGNGHI')->nullable()->unique();
             $table->unsignedBigInteger('NGUOIXULY')->nullable();

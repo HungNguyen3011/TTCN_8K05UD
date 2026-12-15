@@ -20,3 +20,7 @@ if ($mode === 'qa') {
 } elseif ($mode === 'all' || ! getenv('RAILWAY_ENVIRONMENT_ID')) {
     Schedule::command('moderation:release-expired')->everyMinute()->withoutOverlapping();
 }
+
+if (config('rejected_recipes.purge_enabled')) {
+    Schedule::command('moderation:purge-rejected-versions')->everyMinute()->withoutOverlapping();
+}

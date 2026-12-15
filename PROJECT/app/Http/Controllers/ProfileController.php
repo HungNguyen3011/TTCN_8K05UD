@@ -37,7 +37,8 @@ class ProfileController extends Controller
             ->leftJoinSub($savedCounts, 'saved', function ($join): void {
                 $join->on('saved.MACONGTHUC', '=', 'recipe.MACONGTHUC');
             })
-            ->where('recipe.MANGUOIDUNG', $user->MANGUOIDUNG);
+            ->where('recipe.MANGUOIDUNG', $user->MANGUOIDUNG)
+            ->whereNotNull('version.MAPHIENBAN');
 
         $statusCounts = (clone $baseQuery)
             ->select('version.TRANGTHAI')
