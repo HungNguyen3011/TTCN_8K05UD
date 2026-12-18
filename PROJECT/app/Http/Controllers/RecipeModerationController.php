@@ -4,41 +4,83 @@ namespace App\Http\Controllers;
 
 use App\Models\RecipeModerationTask;
 use App\Models\RecipeVersion;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RecipeModerationController extends Controller
 {
     public function index(Request $request): View
     {
         $this->ensureModerator($request);
-        $tasks = RecipeModerationTask::query()
-            ->with(['version.recipe.author', 'version.category', 'version.ingredients', 'version.steps'])
-            ->where('LOAICONGVIEC', 'CONGTHUC')
-            ->where(function ($query) use ($request): void {
-                $query->where('TRANGTHAI', 'TRONG_HANG_DOI')
-                    ->orWhere(function ($mine) use ($request): void {
-                        $mine->where('TRANGTHAI', 'DANG_XU_LY')
-                            ->where('NGUOIXULY', $request->user()->MANGUOIDUNG);
-                    });
-            })
-            ->orderBy('NGAYVAOHANGDOI')
-            ->paginate(10);
 
-        $activeCount = RecipeModerationTask::query()
-            ->where('NGUOIXULY', $request->user()->MANGUOIDUNG)
-            ->where('TRANGTHAI', 'DANG_XU_LY')
-            ->count();
+        $userId = (int) $request->user()->MANGUOIDUNG;
+        $filter = $request->query('status');
+        $filter = in_array($filter, ['waiting', 'active', 'overdue'], true) ? $filter : 'waiting';
+        $waiting = RecipeModerationTask::query()->where('LOAICONGVIEC', 'CONGTHUC')
+            ->where('TRANGTHAI', 'TRONG_HANG_DOI')->whereNull('NGUOIXULY');
+        $allActive = RecipeModerationTask::query()->where('TRANGTHAI', 'DANG_XU_LY')->where('NGUOIXULY', $userId);
+        $active = (clone $allActive)->where('LOAICONGVIEC', 'CONGTHUC');
+        $now = now();
+        $activeOverdue = $filter === 'active' && $request->query('late') === '1';
+        $overdue = (clone $waiting)->where('HANXULY', '<', $now);
 
-        $queueCount = DB::table('congvieckiemduyet')->where('TRANGTHAI', 'TRONG_HANG_DOI')->count();
-        $overdueCount = DB::table('congvieckiemduyet')
-            ->whereIn('TRANGTHAI', ['TRONG_HANG_DOI', 'DANG_XU_LY'])
-            ->where('HANXULY', '<', now())
-            ->count();
+        $activeCount = (clone $allActive)->count();
+        $activeRecipeCount = (clone $active)->count();
+        $queueCount = (clone $waiting)->count();
+        $overdueCount = (clone $overdue)->count();
+        $tasks = match ($filter) {
+            'active' => $activeOverdue ? $active->where('HANXULY', '<', $now) : $active,
+            'overdue' => $overdue,
+            default => $waiting,
+        };
 
-        return view('moderation.recipes', compact('tasks', 'activeCount', 'queueCount', 'overdueCount'));
+        $tasks = $tasks->with(['version.recipe.author', 'version.category', 'version.ingredients', 'version.steps'])
+            ->orderBy($filter === 'overdue' ? 'HANXULY' : 'NGAYVAOHANGDOI')
+            ->orderBy('MACONGVIEC')
+            ->paginate(10)
+            ->appends($activeOverdue ? ['status' => $filter, 'late' => 1] : ['status' => $filter]);
+
+        return view('moderation.recipes', compact('tasks', 'filter', 'activeOverdue', 'activeCount', 'activeRecipeCount', 'queueCount', 'overdueCount'));
+    }
+
+    public function image(Request $request, int $taskId, ?int $stepId = null): StreamedResponse
+    {
+        $this->ensureModerator($request);
+
+        $task = $this->visibleRecipes((int) $request->user()->MANGUOIDUNG)->with('version')->findOrFail($taskId);
+        $version = $task->version;
+        abort_unless($version, 404);
+
+        $storedPath = $stepId === null ? $version->HINHANH : $version->steps()->findOrFail($stepId)->HINHANH;
+        $directory = $stepId === null ? 'recipes' : 'recipe-steps';
+        abort_unless(is_string($storedPath)
+            && preg_match("~\Astorage/{$directory}/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)\z~i", $storedPath), 404);
+
+        $path = substr($storedPath, strlen('storage/'));
+        $disk = Storage::disk('public');
+        abort_unless($disk->exists($path), 404);
+        $mimeType = $disk->mimeType($path);
+        abort_unless(in_array($mimeType, ['image/jpeg', 'image/png', 'image/webp'], true), 404);
+
+        return $disk->response($path, null, [
+            'Content-Type' => $mimeType,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function visibleRecipes(int $userId): Builder
+    {
+        return RecipeModerationTask::query()->where('LOAICONGVIEC', 'CONGTHUC')
+            ->where(function (Builder $query) use ($userId): void {
+                $query->where(fn (Builder $waiting) => $waiting->where('TRANGTHAI', 'TRONG_HANG_DOI')->whereNull('NGUOIXULY'))
+                    ->orWhere(fn (Builder $active) => $active->where('TRANGTHAI', 'DANG_XU_LY')->where('NGUOIXULY', $userId));
+            });
     }
 
     public function claim(Request $request, int $taskId): RedirectResponse
@@ -49,7 +91,7 @@ class RecipeModerationController extends Controller
         $result = DB::transaction(function () use ($taskId, $userId): string {
             DB::table('nguoidung')->where('MANGUOIDUNG', $userId)->lockForUpdate()->first();
             $task = RecipeModerationTask::query()->lockForUpdate()->findOrFail($taskId);
-            if ($task->TRANGTHAI !== 'TRONG_HANG_DOI' || $task->LOAICONGVIEC !== 'CONGTHUC') {
+            if ($task->TRANGTHAI !== 'TRONG_HANG_DOI' || $task->NGUOIXULY !== null || $task->LOAICONGVIEC !== 'CONGTHUC') {
                 return 'unavailable';
             }
             if ($task->HANXULY->isPast()) {
@@ -72,7 +114,7 @@ class RecipeModerationController extends Controller
         });
 
         return match ($result) {
-            'claimed' => back()->with('status', 'Đã nhận công việc kiểm duyệt.'),
+            'claimed' => redirect()->route('moderation.recipes', ['status' => 'active'])->with('status', 'Đã nhận công việc kiểm duyệt.'),
             'limit' => back()->withErrors(['task' => 'Bạn đã đạt giới hạn 5 công việc đang xử lý.']),
             'expired' => back()->withErrors(['task' => 'Công việc đã quá hạn và cần được đưa lại vào hàng đợi.']),
             default => back()->withErrors(['task' => 'Công việc vừa được người khác nhận hoặc không còn khả dụng.']),

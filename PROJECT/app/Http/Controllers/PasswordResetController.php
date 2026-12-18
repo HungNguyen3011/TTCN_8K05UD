@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\AuthMail;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -55,37 +57,91 @@ class PasswordResetController extends Controller
         return back()->with('status', 'Nếu email thuộc tài khoản đang hoạt động, hướng dẫn đặt lại mật khẩu sẽ được gửi.');
     }
 
-    public function resetForm(Request $request, string $token): View
+    public function resetForm(Request $request, string $token): View|RedirectResponse
     {
-        return view('auth.reset-password', ['token' => $token, 'email' => mb_strtolower((string) $request->query('email'))]);
+        $credentials = $this->resetCredentials($request->query('email'), $token);
+        if (! $credentials) {
+            return $this->invalidLink();
+        }
+
+        $user = User::query()->where('EMAIL', $credentials['EMAIL'])->where('TRANGTHAI', 'active')->first();
+        if (! $user || ! $this->isValidReset($this->latestUnusedReset((int) $user->MANGUOIDUNG)->first(), $token)) {
+            return $this->invalidLink();
+        }
+
+        return view('auth.reset-password', ['token' => $token, 'email' => $credentials['EMAIL']]);
     }
 
     public function reset(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'EMAIL' => ['required', 'email', 'max:150'],
-            'TOKEN' => ['required', 'string', 'size:64'],
+        $credentials = $this->resetCredentials($request->input('EMAIL'), $request->input('TOKEN'));
+        if (! $credentials) {
+            return $this->invalidLink();
+        }
+
+        $password = Validator::make($request->only('MATKHAU', 'MATKHAU_confirmation'), [
             'MATKHAU' => ['required', 'confirmed', Password::min(8)],
         ]);
-        $email = mb_strtolower($data['EMAIL']);
-        $user = User::query()->where('EMAIL', $email)->where('TRANGTHAI', 'active')->firstOrFail();
+        if ($password->fails()) {
+            return redirect()->route('password.reset.form', [
+                'token' => $credentials['TOKEN'],
+                'email' => $credentials['EMAIL'],
+            ])->withErrors($password);
+        }
 
-        $updated = DB::transaction(function () use ($data, $user): bool {
-            $reset = DB::table('datlaimatkhau')->where('MANGUOIDUNG', $user->MANGUOIDUNG)
-                ->whereNull('NGAYSUDUNG')->orderByDesc('MADATLAI')->lockForUpdate()->first();
-            if (! $reset || now()->greaterThan($reset->NGAYHETHAN) || ! Hash::check($data['TOKEN'], $reset->TOKEN_HASH)) {
+        $updated = DB::transaction(function () use ($credentials, $password): bool {
+            $user = User::query()->where('EMAIL', $credentials['EMAIL'])->where('TRANGTHAI', 'active')->lockForUpdate()->first();
+            if (! $user) {
                 return false;
             }
-            $user->update(['MATKHAU' => $data['MATKHAU']]);
+
+            $reset = $this->latestUnusedReset((int) $user->MANGUOIDUNG)->lockForUpdate()->first();
+            if (! $this->isValidReset($reset, $credentials['TOKEN'])) {
+                return false;
+            }
+
+            $user->update(['MATKHAU' => $password->validated()['MATKHAU']]);
             DB::table('datlaimatkhau')->where('MADATLAI', $reset->MADATLAI)->update(['NGAYSUDUNG' => now()]);
 
             return true;
         });
 
         if (! $updated) {
-            return back()->withErrors(['TOKEN' => 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Hãy yêu cầu liên kết mới.']);
+            return $this->invalidLink();
         }
 
         return redirect()->route('login')->with('status', 'Mật khẩu đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới.');
+    }
+
+    /** @return array{EMAIL: string, TOKEN: string}|null */
+    private function resetCredentials(mixed $email, mixed $token): ?array
+    {
+        $validator = Validator::make(['EMAIL' => $email, 'TOKEN' => $token], [
+            'EMAIL' => ['required', 'email', 'max:150'],
+            'TOKEN' => ['required', 'string', 'size:64'],
+        ]);
+
+        if ($validator->fails()) {
+            return null;
+        }
+
+        return ['EMAIL' => mb_strtolower($email), 'TOKEN' => $token];
+    }
+
+    private function latestUnusedReset(int $userId): Builder
+    {
+        return DB::table('datlaimatkhau')->where('MANGUOIDUNG', $userId)
+            ->whereNull('NGAYSUDUNG')->orderByDesc('MADATLAI');
+    }
+
+    private function isValidReset(?object $reset, string $token): bool
+    {
+        return $reset !== null && now()->lessThan($reset->NGAYHETHAN) && Hash::check($token, $reset->TOKEN_HASH);
+    }
+
+    private function invalidLink(): RedirectResponse
+    {
+        return redirect()->route('password.request')
+            ->withErrors(['TOKEN' => 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Hãy yêu cầu liên kết mới.']);
     }
 }

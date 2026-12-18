@@ -1837,6 +1837,28 @@ body.workspace-page {
     background: #fff;
 }
 
+.v2-stat-card.moderation-filter {
+    text-decoration: none;
+}
+
+.v2-stat-card.moderation-filter:hover,
+.v2-stat-card.moderation-filter:focus-visible,
+.v2-stat-card.moderation-filter[aria-current="page"] {
+    border-color: currentColor;
+}
+
+.v2-stat-card.moderation-filter:focus-visible,
+.v2-stat-card.moderation-filter[aria-current="page"] {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+}
+
+.moderation-image-preview {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+}
+
 .v2-stat-card span {
     color: var(--muted);
     font-size: 14px;

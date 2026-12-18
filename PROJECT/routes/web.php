@@ -66,6 +66,8 @@ Route::middleware(['auth', 'account.read-only'])->group(function (): void {
     Route::post('/cong-thuc/{recipe}/bao-cao', [RecipeReportController::class, 'store'])->middleware('throttle:5,1')->name('recipes.report');
     Route::post('/binh-luan/{commentId}/bao-cao', [RecipeReportController::class, 'storeComment'])->whereNumber('commentId')->middleware('throttle:5,1')->name('comments.report');
     Route::get('/kiem-duyet/cong-thuc', [RecipeModerationController::class, 'index'])->name('moderation.recipes');
+    Route::get('/kiem-duyet/cong-thuc/{taskId}/anh/{stepId?}', [RecipeModerationController::class, 'image'])
+        ->whereNumber(['taskId', 'stepId'])->name('moderation.recipes.image');
     Route::post('/kiem-duyet/cong-thuc/{taskId}/nhan', [RecipeModerationController::class, 'claim'])->name('moderation.recipes.claim');
     Route::post('/kiem-duyet/cong-thuc/{taskId}/quyet-dinh', [RecipeModerationController::class, 'decide'])->name('moderation.recipes.decide');
     Route::get('/kiem-duyet/bao-cao', [ReportModerationController::class, 'index'])->name('moderation.reports');
