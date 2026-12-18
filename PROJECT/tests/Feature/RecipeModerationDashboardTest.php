@@ -33,12 +33,15 @@ class RecipeModerationDashboardTest extends TestCase
             CREATE TABLE phienban_buoc (MAPHIENBANBUOC INTEGER PRIMARY KEY, MAPHIENBAN INTEGER,
                 THUTU INTEGER, TIEUDE TEXT, NOIDUNG TEXT, HINHANH TEXT);
             CREATE TABLE congvieckiemduyet (MACONGVIEC INTEGER PRIMARY KEY, MAPHIENBAN INTEGER, LOAICONGVIEC TEXT,
-                TRANGTHAI TEXT, NGUOIXULY INTEGER, NGAYVAOHANGDOI TEXT, HANXULY TEXT, NGAYNHAN TEXT, NGAYCAPNHAT TEXT);
+                TRANGTHAI TEXT, NGUOIXULY INTEGER, MAKHANGNGHI INTEGER, NGAYVAOHANGDOI TEXT, HANXULY TEXT, NGAYNHAN TEXT, NGAYCAPNHAT TEXT);
             CREATE TABLE lichsu_congviec (MACONGVIEC INTEGER, NGUOITHUCHIEN INTEGER, LOAISUKIEN TEXT, NOIDUNG TEXT, NGAYTAO TEXT);
             CREATE TABLE thongbao (MANGUOIDUNG INTEGER, DADOC INTEGER, NGAYTAO TEXT);
-            INSERT INTO nguoidung VALUES (1, 'Moderator', 'active'), (2, 'Other moderator', 'active'), (3, 'Member', 'active');
-            INSERT INTO vaitro VALUES (1, 'moderator');
-            INSERT INTO nguoidung_vaitro (MANGUOIDUNG, MAVAITRO, TRANGTHAI) VALUES (1, 1, 'ACTIVE'), (2, 1, 'ACTIVE');
+            CREATE TABLE khangnghi (MAKHANGNGHI INTEGER PRIMARY KEY, MAQUYETDINH_GOC INTEGER);
+            CREATE TABLE quyetdinhkiemduyet (MAQUYETDINH INTEGER PRIMARY KEY, NGUOIXULY INTEGER);
+            CREATE TABLE yeucautracongviec (MAYEUCAU INTEGER PRIMARY KEY, MACONGVIEC INTEGER, NGUOIGUI INTEGER, TRANGTHAI TEXT);
+            INSERT INTO nguoidung VALUES (1, 'Moderator', 'active'), (2, 'Other moderator', 'active'), (3, 'Member', 'active'), (4, 'Administrator', 'active');
+            INSERT INTO vaitro VALUES (1, 'moderator'), (2, 'admin');
+            INSERT INTO nguoidung_vaitro (MANGUOIDUNG, MAVAITRO, TRANGTHAI) VALUES (1, 1, 'ACTIVE'), (2, 1, 'ACTIVE'), (4, 2, 'ACTIVE');
             SQL);
     }
 
@@ -132,6 +135,62 @@ class RecipeModerationDashboardTest extends TestCase
         $this->get(route('moderation.recipes.image', [1, 22]))->assertNotFound();
         Storage::disk('public')->delete('recipes/cover.png');
         $this->get($cover)->assertNotFound();
+    }
+
+    public function test_only_admin_sees_return_request_dot_until_last_actionable_request_is_resolved(): void
+    {
+        $this->task(1, 'First assigned recipe', owner: 1);
+        $this->task(2, 'Second assigned recipe', owner: 1);
+        $this->task(3, 'Already reassigned recipe', owner: 2);
+        $url = route('moderation.recipes');
+        $dot = 'data-pending-work="RETURN"';
+        $this->actingAs(User::findOrFail(4))->get($url)->assertOk()
+            ->assertSee('Yêu cầu trả việc')->assertDontSee($dot, false);
+
+        foreach ([1, 2, 3] as $id) {
+            DB::table('yeucautracongviec')->insert([
+                'MAYEUCAU' => $id, 'MACONGVIEC' => $id, 'NGUOIGUI' => 1, 'TRANGTHAI' => 'CHO_DUYET',
+            ]);
+        }
+
+        $this->get($url)->assertOk()->assertSee($dot, false)->assertSee('Có công việc chưa xử lý xong');
+        $this->actingAs(User::findOrFail(1))->get($url)->assertOk()
+            ->assertDontSee('Yêu cầu trả việc')->assertDontSee($dot, false);
+
+        DB::table('yeucautracongviec')->where('MAYEUCAU', 1)->update(['TRANGTHAI' => 'CHAP_NHAN']);
+        $this->actingAs(User::findOrFail(4))->get($url)->assertOk()->assertSee($dot, false);
+        DB::table('yeucautracongviec')->where('MAYEUCAU', 2)->update(['TRANGTHAI' => 'TU_CHOI']);
+        $this->get($url)->assertOk()->assertDontSee($dot, false);
+    }
+
+    public function test_work_rows_show_independent_dots_for_claimable_or_owned_work(): void
+    {
+        $this->task(1, 'Recipe');
+        $this->task(2, 'Expired report', type: 'BAOCAO', overdue: true);
+        $this->task(3, 'Someone else report', type: 'BAOCAO', owner: 2);
+        $this->task(4, 'My original appeal', type: 'KHANGNGHI');
+        DB::table('quyetdinhkiemduyet')->insert(['MAQUYETDINH' => 1, 'NGUOIXULY' => 1]);
+        DB::table('khangnghi')->insert(['MAKHANGNGHI' => 1, 'MAQUYETDINH_GOC' => 1]);
+        DB::table('congvieckiemduyet')->where('MACONGVIEC', 4)->update(['MAKHANGNGHI' => 1]);
+        $url = route('moderation.recipes');
+        $recipeDot = 'data-pending-work="CONGTHUC"';
+        $reportDot = 'data-pending-work="BAOCAO"';
+        $appealDot = 'data-pending-work="KHANGNGHI"';
+
+        $this->actingAs(User::findOrFail(4))->get($url)->assertOk()->assertSee($appealDot, false);
+        $this->actingAs(User::findOrFail(1))->get($url)->assertOk()
+            ->assertSee($recipeDot, false)->assertDontSee($reportDot, false)->assertDontSee($appealDot, false);
+        $this->post(route('moderation.recipes.claim', 1))->assertRedirect();
+        $this->get($url)->assertOk()->assertSee($recipeDot, false);
+
+        $this->task(5, 'Available report', type: 'BAOCAO');
+        DB::table('congvieckiemduyet')->where('MACONGVIEC', 1)->update(['TRANGTHAI' => 'HOAN_THANH']);
+        $this->get($url)->assertOk()->assertDontSee($recipeDot, false)->assertSee($reportDot, false);
+
+        foreach (range(10, 14) as $id) {
+            $this->task($id, "Owned recipe {$id}", owner: 1);
+        }
+        $this->get($url)->assertOk()->assertSee($recipeDot, false)->assertDontSee($reportDot, false);
     }
 
     private function task(int $id, string $name, ?int $owner = null, bool $overdue = false, string $type = 'CONGTHUC'): void

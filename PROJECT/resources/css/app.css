@@ -515,6 +515,20 @@ body {
     text-decoration: none;
 }
 
+.account-dropdown .account-work-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.account-work-dot {
+    flex: 0 0 8px;
+    height: 8px;
+    margin-inline-start: auto;
+    border-radius: 50%;
+    background: #b42318;
+}
+
 .account-dropdown a:hover {
     color: var(--green-dark);
     background: var(--cream);

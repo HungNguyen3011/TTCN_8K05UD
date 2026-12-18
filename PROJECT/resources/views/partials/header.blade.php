@@ -77,18 +77,61 @@
                         @if (auth()->user()->TRANGTHAI === 'active')
                             <a href="{{ route('profile.edit') }}">Trang cá nhân</a>
                             <a href="{{ route('reports.mine') }}">Báo cáo của tôi</a>
-                            @if(auth()->user()->hasRole('moderator') || auth()->user()->hasRole('admin'))
+
+                            @php
+                                $viewer = auth()->user();
+                                $isAdmin = $viewer->hasRole('admin');
+                                $isReviewer = $isAdmin || $viewer->hasRole('moderator');
+                                $pendingWorkTypes = collect();
+                                if ($isReviewer) {
+                                    $db = \Illuminate\Support\Facades\DB::class;
+                                    $work = $db::table('congvieckiemduyet as task');
+                                    $viewerId = $viewer->MANGUOIDUNG;
+                                    $hasCapacity = (clone $work)->where('task.NGUOIXULY', $viewerId)
+                                        ->where('task.TRANGTHAI', 'DANG_XU_LY')->count() < 5;
+                                    $pendingWorkTypes = $work->whereIn('task.LOAICONGVIEC', ['CONGTHUC', 'BAOCAO', 'KHANGNGHI'])
+                                        ->where(function ($visible) use ($viewerId, $hasCapacity) {
+                                            $visible->where(fn ($mine) => $mine->where('task.NGUOIXULY', $viewerId)->where('task.TRANGTHAI', 'DANG_XU_LY'));
+                                            if ($hasCapacity) {
+                                                $visible->orWhere(fn ($waiting) => $waiting->whereNull('task.NGUOIXULY')
+                                                    ->where('task.TRANGTHAI', 'TRONG_HANG_DOI')->where('task.HANXULY', '>', now()));
+                                            }
+                                        })
+                                        ->where(function ($types) use ($viewerId, $isAdmin) {
+                                            $types->where('task.LOAICONGVIEC', '<>', 'KHANGNGHI')
+                                                ->orWhereExists(function ($appeal) use ($viewerId, $isAdmin) {
+                                                    $appeal->selectRaw('1')->from('khangnghi as appeal')
+                                                        ->join('quyetdinhkiemduyet as original', 'original.MAQUYETDINH', '=', 'appeal.MAQUYETDINH_GOC')
+                                                        ->whereColumn('appeal.MAKHANGNGHI', 'task.MAKHANGNGHI')
+                                                        ->when(! $isAdmin, fn ($decision) => $decision->where('original.NGUOIXULY', '<>', $viewerId));
+                                                });
+                                        })->distinct()->pluck('task.LOAICONGVIEC');
+                                }
+                            @endphp
+                            @if ($isReviewer)
                                 <span class="account-menu-heading">Kiểm duyệt</span>
-                                <a href="{{ route('moderation.recipes') }}">Duyệt công thức</a>
-                                <a href="{{ route('moderation.reports') }}">Duyệt báo cáo</a>
-                                <a href="{{ route('moderation.appeals') }}">Xử lý kháng nghị</a>
+                                @foreach ([
+                                    'CONGTHUC' => ['moderation.recipes', 'Duyệt công thức'],
+                                    'BAOCAO' => ['moderation.reports', 'Duyệt báo cáo'],
+                                    'KHANGNGHI' => ['moderation.appeals', 'Xử lý kháng nghị'],
+                                ] as $workType => [$menuRoute, $menuLabel])
+                                    @include('partials.account-work-link', ['menuRoute' => $menuRoute, 'menuLabel' => $menuLabel, 'workType' => $workType, 'hasWork' => $pendingWorkTypes->contains($workType)])
+                                @endforeach
                             @endif
-                            @if(auth()->user()->hasRole('admin'))
+                            @if ($isAdmin)
                                 <span class="account-menu-heading">Quản trị</span>
                                 <a href="{{ route('admin.categories.index') }}">Danh mục</a>
                                 <a href="{{ route('admin.roles.index') }}">Tài khoản và vai trò</a>
                                 <a href="{{ route('admin.tasks.index') }}">Điều phối công việc</a>
-                                <a href="{{ route('admin.task-returns') }}">Yêu cầu trả việc</a>
+                                @php
+                                    $hasPendingTaskReturns = \Illuminate\Support\Facades\DB::table('yeucautracongviec as request')
+                                        ->join('congvieckiemduyet as task', 'task.MACONGVIEC', '=', 'request.MACONGVIEC')
+                                        ->where('request.TRANGTHAI', 'CHO_DUYET')
+                                        ->where('task.TRANGTHAI', 'DANG_XU_LY')
+                                        ->whereColumn('task.NGUOIXULY', 'request.NGUOIGUI')
+                                        ->exists();
+                                @endphp
+                                @include('partials.account-work-link', ['menuRoute' => 'admin.task-returns', 'menuLabel' => 'Yêu cầu trả việc', 'workType' => 'RETURN', 'hasWork' => $hasPendingTaskReturns])
                             @endif
                         @else
                             <span class="account-lock-copy">Đang khóa · Chỉ xem công thức</span>
