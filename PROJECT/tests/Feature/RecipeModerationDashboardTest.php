@@ -89,7 +89,7 @@ class RecipeModerationDashboardTest extends TestCase
         $this->actingAs(User::findOrFail(2))->get(route('moderation.recipes'))->assertOk()->assertDontSee('Claimable recipe');
     }
 
-    public function test_version_images_stream_to_allowed_reviewers_without_a_public_storage_url(): void
+    public function test_pending_details_and_images_are_visible_only_after_the_reviewer_claims(): void
     {
         Storage::fake('public');
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aHsQAAAAASUVORK5CYII=');
@@ -97,7 +97,11 @@ class RecipeModerationDashboardTest extends TestCase
         Storage::disk('public')->put('recipe-steps/step.png', $png);
         $this->task(1, 'Pending version');
         $this->task(2, 'Other version', owner: 2);
-        DB::table('phienban_congthuc')->update(['HINHANH' => 'storage/recipes/cover.png']);
+        $this->task(3, 'Expired pending version', overdue: true);
+        DB::table('danhmuc')->insert(['MADANHMUC' => 1, 'TENDANHMUC' => 'Private category']);
+        DB::table('phienban_congthuc')->update([
+            'HINHANH' => 'storage/recipes/cover.png', 'MOTA' => 'Private recipe description', 'MADANHMUC' => 1,
+        ]);
         DB::table('phienban_buoc')->insert([
             ['MAPHIENBANBUOC' => 11, 'MAPHIENBAN' => 1, 'THUTU' => 1, 'HINHANH' => 'storage/recipe-steps/step.png'],
             ['MAPHIENBANBUOC' => 22, 'MAPHIENBAN' => 2, 'THUTU' => 1, 'HINHANH' => 'storage/recipe-steps/step.png'],
@@ -108,6 +112,17 @@ class RecipeModerationDashboardTest extends TestCase
         $this->get($cover)->assertRedirect(route('login'));
         $this->actingAs(User::findOrFail(3))->get($cover)->assertForbidden();
         $this->actingAs(User::findOrFail(1))->get(route('moderation.recipes'))->assertOk()
+            ->assertSee('Pending version')->assertSee('Member')
+            ->assertDontSee('Danh mục: Private category')->assertDontSee('Private recipe description')
+            ->assertDontSee($cover)->assertDontSee($step);
+        $this->get(route('moderation.recipes', ['status' => 'overdue']))->assertOk()
+            ->assertSee('Expired pending version')->assertDontSee('Private recipe description')
+            ->assertDontSee(route('moderation.recipes.claim', 3));
+        $this->get($cover)->assertNotFound();
+        $this->get($step)->assertNotFound();
+        $this->post(route('moderation.recipes.claim', 1))->assertRedirect(route('moderation.recipes', ['status' => 'active']));
+        $this->get(route('moderation.recipes', ['status' => 'active']))->assertOk()
+            ->assertSee('Danh mục: Private category')->assertSee('Private recipe description')
             ->assertSee($cover)->assertSee($step)->assertDontSee('storage/recipes/cover.png');
         foreach ([$cover, $step] as $url) {
             $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png')

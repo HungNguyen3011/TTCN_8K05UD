@@ -35,9 +35,21 @@
         @forelse ($tasks as $task)
             <article class="moderation-card">
                 @php($version = $task->version)
+                @php($claimed = $task->TRANGTHAI === 'DANG_XU_LY' && (int) $task->NGUOIXULY === (int) auth()->id())
                 @if ($version)
-                    <div class="moderation-card-heading"><div><p class="eyebrow">CÔNG THỨC #{{ $version->MACONGTHUC }}</p><h2>{{ $version->TENCONGTHUC }}</h2></div><span class="status-badge status-{{ strtolower($task->TRANGTHAI) }}">{{ $task->TRANGTHAI === 'TRONG_HANG_DOI' ? 'Chờ nhận' : 'Đang xử lý' }}</span></div>
-                    <p class="moderation-meta">Người đăng: {{ $version->author?->HOTEN ?? 'Không rõ' }} · Danh mục: {{ $version->category?->TENDANHMUC ?? '—' }}</p>
+                    <div class="moderation-card-heading">
+                        <div>
+                            @if ($claimed)<p class="eyebrow">CÔNG THỨC #{{ $version->MACONGTHUC }}</p>@endif
+                            <h2>{{ $version->TENCONGTHUC }}</h2>
+                        </div>
+                        <span class="status-badge status-{{ strtolower($task->TRANGTHAI) }}">{{ $claimed ? 'Đang xử lý' : ($task->HANXULY?->isPast() ? 'Quá hạn' : 'Chờ nhận') }}</span>
+                    </div>
+                    <p class="moderation-meta">
+                        Người đăng: {{ $version->author?->HOTEN ?? 'Không rõ' }}
+                        @if ($claimed) · Danh mục: {{ $version->category?->TENDANHMUC ?? '—' }} @endif
+                    </p>
+                @endif
+                @if ($version && $claimed)
                     @if ($version->HINHANH)
                         <a class="moderation-image-preview" href="{{ route('moderation.recipes.image', $task->MACONGVIEC) }}" target="_blank" rel="noopener">
                             <img class="moderation-recipe-image" src="{{ route('moderation.recipes.image', $task->MACONGVIEC) }}" alt="Ảnh {{ $version->TENCONGTHUC }}" loading="lazy">
@@ -67,9 +79,9 @@
                         @endforeach
                     </ol>
                 @endif
-                @if ($task->TRANGTHAI === 'TRONG_HANG_DOI')
+                @if ($version && $task->TRANGTHAI === 'TRONG_HANG_DOI' && ! $task->HANXULY?->isPast())
                     <form class="moderation-actions" method="POST" action="{{ route('moderation.recipes.claim', $task->MACONGVIEC) }}">@csrf<button type="submit">Nhận xử lý</button></form>
-                @else
+                @elseif ($version && $claimed)
                     <form class="moderation-actions" method="POST" action="{{ route('moderation.recipes.decide', $task->MACONGVIEC) }}">
                         @csrf
                         <label>Lý do (bắt buộc nếu từ chối)<textarea name="reason" maxlength="5000">{{ old('reason') }}</textarea></label>

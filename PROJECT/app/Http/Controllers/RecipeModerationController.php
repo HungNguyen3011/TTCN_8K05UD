@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\RecipeModerationTask;
 use App\Models\RecipeVersion;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +38,10 @@ class RecipeModerationController extends Controller
             default => $waiting,
         };
 
-        $tasks = $tasks->with(['version.recipe.author', 'version.category', 'version.ingredients', 'version.steps'])
+        $relations = $filter === 'active'
+            ? ['version.author', 'version.category', 'version.ingredients', 'version.steps']
+            : ['version:MAPHIENBAN,NGUOISUADOI,TENCONGTHUC', 'version.author'];
+        $tasks = $tasks->with($relations)
             ->orderBy($filter === 'overdue' ? 'HANXULY' : 'NGAYVAOHANGDOI')
             ->orderBy('MACONGVIEC')
             ->paginate(10)
@@ -52,7 +54,11 @@ class RecipeModerationController extends Controller
     {
         $this->ensureModerator($request);
 
-        $task = $this->visibleRecipes((int) $request->user()->MANGUOIDUNG)->with('version')->findOrFail($taskId);
+        $task = RecipeModerationTask::query()->with('version')
+            ->where('LOAICONGVIEC', 'CONGTHUC')
+            ->where('TRANGTHAI', 'DANG_XU_LY')
+            ->where('NGUOIXULY', $request->user()->MANGUOIDUNG)
+            ->findOrFail($taskId);
         $version = $task->version;
         abort_unless($version, 404);
 
@@ -72,15 +78,6 @@ class RecipeModerationController extends Controller
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
-    }
-
-    private function visibleRecipes(int $userId): Builder
-    {
-        return RecipeModerationTask::query()->where('LOAICONGVIEC', 'CONGTHUC')
-            ->where(function (Builder $query) use ($userId): void {
-                $query->where(fn (Builder $waiting) => $waiting->where('TRANGTHAI', 'TRONG_HANG_DOI')->whereNull('NGUOIXULY'))
-                    ->orWhere(fn (Builder $active) => $active->where('TRANGTHAI', 'DANG_XU_LY')->where('NGUOIXULY', $userId));
-            });
     }
 
     public function claim(Request $request, int $taskId): RedirectResponse
