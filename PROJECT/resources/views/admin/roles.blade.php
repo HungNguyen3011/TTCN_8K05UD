@@ -12,7 +12,7 @@
         <div class="page-heading">
             <p class="eyebrow">QUẢN TRỊ</p>
             <h1>Tài khoản và vai trò</h1>
-            <p class="admin-page-description">Tìm thành viên theo tên hoặc Gmail, sau đó quản lý quyền truy cập.</p>
+            <p class="admin-page-description">Tìm tài khoản theo tên hoặc email để cấp hoặc thu hồi quyền.</p>
         </div>
 
         @if (session('status'))<p class="notice-success" role="status">{{ session('status') }}</p>@endif
@@ -38,7 +38,7 @@
                 <article class="v2-stat-card"><span>Bản mới nhất chờ duyệt</span><strong>{{ number_format($pendingRecipeCount) }}</strong></article>
                 <article class="v2-stat-card"><span>Bản mới nhất bị từ chối</span><strong>{{ number_format($rejectedRecipeCount) }}</strong></article>
             </section>
-            <p class="admin-page-description">Trạng thái chờ duyệt và bị từ chối tính theo phiên bản mới nhất của mỗi công thức. Công thức đang công khai có thể đồng thời có bản mới chờ duyệt hoặc bị từ chối.</p>
+            <p class="admin-page-description">Số công thức chờ duyệt hoặc bị từ chối tính theo bản mới nhất. Nếu bản cũ vẫn công khai, công thức đó cũng được tính vào số công thức công khai.</p>
 
             <h3>Báo cáo vi phạm</h3>
             @php
@@ -68,8 +68,8 @@
                     <h2>Danh sách tài khoản</h2>
                 </div>
                 <form class="v2-search-form" method="GET" action="{{ route('admin.roles.index') }}">
-                    <label class="sr-only" for="role-account-search">Tìm theo tên hoặc Gmail</label>
-                    <input id="role-account-search" type="search" name="account" value="{{ $search }}" placeholder="Tìm theo tên hoặc Gmail">
+                    <label class="sr-only" for="role-account-search">Tìm theo tên hoặc email</label>
+                    <input id="role-account-search" type="search" name="account" value="{{ $search }}" placeholder="Tìm theo tên hoặc email">
                     <button type="submit">Tìm</button>
                     @if ($search !== '')<a href="{{ route('admin.roles.index') }}">Xóa</a>@endif
                 </form>

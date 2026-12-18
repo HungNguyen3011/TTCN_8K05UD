@@ -3,7 +3,7 @@
 <body class="auth-page"><main class="auth-card auth-card-compact auth-otp-card">
     <a class="brand auth-brand" href="{{ route('home') }}"><span class="brand-mark">B</span><span>BẾP NHÀ</span></a>
     <p class="eyebrow">BẢO MẬT TÀI KHOẢN</p><h1>Xác minh email</h1>
-    <p class="auth-description">Nhập mã 6 chữ số đã gửi đến email để hoàn tất đăng ký.</p>
+    <p class="auth-description">Nhập mã gồm 6 chữ số trong email để hoàn tất đăng ký.</p>
     @if(session('status'))<div class="auth-success" role="status">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="auth-error" role="alert">{{ $errors->first() }}</div>@endif
     <form class="auth-form" method="POST" action="{{ route('verification.verify') }}">@csrf<label for="verify-email">Email</label><input id="verify-email" type="email" name="EMAIL" value="{{ old('EMAIL', $email) }}" required autocomplete="email"><label for="OTP">Mã xác minh</label><input id="OTP" name="OTP" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="Nhập mã 6 số" required><button type="submit">Xác minh email</button></form>

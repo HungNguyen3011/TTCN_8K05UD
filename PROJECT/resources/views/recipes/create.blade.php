@@ -62,7 +62,7 @@
             </section>
 
             <section class="form-section">
-                <div class="form-section-heading"><div><h2>Các bước chế biến</h2><p>Mỗi bước gồm tiêu đề và nội dung; có thể thêm ảnh minh họa (tối đa 8 MB).</p></div><button class="button-secondary" type="button" data-add-row="step-rows">+ Thêm bước</button></div>
+                <div class="form-section-heading"><div><h2>Các bước chế biến</h2><p>Nhập tiêu đề và hướng dẫn cho từng bước. Bạn có thể thêm ảnh tối đa 8 MB mỗi bước.</p></div><button class="button-secondary" type="button" data-add-row="step-rows">+ Thêm bước</button></div>
                 <div class="dynamic-list" id="step-rows" data-dynamic-list>
                     @foreach($stepRows as $i => $step)
                         <fieldset class="dynamic-row" data-dynamic-row>

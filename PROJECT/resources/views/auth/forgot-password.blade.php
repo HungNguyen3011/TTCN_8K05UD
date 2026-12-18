@@ -3,7 +3,7 @@
 <body class="auth-page"><main class="auth-card auth-card-compact">
     <a class="brand auth-brand" href="{{ route('home') }}"><span class="brand-mark">B</span><span>BẾP NHÀ</span></a>
     <p class="eyebrow">KHÔI PHỤC TÀI KHOẢN</p><h1>Quên mật khẩu?</h1>
-    <p class="auth-description">Nhập email tài khoản. Chúng tôi sẽ gửi liên kết để bạn đặt mật khẩu mới.</p>
+    <p class="auth-description">Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.</p>
     @if(session('status'))<div class="auth-success" role="status">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="auth-error" role="alert">{{ $errors->first() }}</div>@endif
     <form class="auth-form" method="POST" action="{{ route('password.email') }}">@csrf<label for="EMAIL">Email tài khoản</label><input id="EMAIL" type="email" name="EMAIL" value="{{ old('EMAIL') }}" required maxlength="150" autocomplete="email" placeholder="email@example.com"><button type="submit">Gửi liên kết đặt lại mật khẩu</button></form>

@@ -63,7 +63,7 @@
                     @forelse ($version->ingredients as $item)
                         <div class="ingredient-line"><span class="ingredient-check" aria-hidden="true">○</span><span>{{ $item->TENNGUYENLIEU }}@if($item->SOLUONG || $item->DONVI) — {{ trim(($item->SOLUONG ?? '').' '.($item->DONVI ?? '')) }}@endif @if($item->GHICHU)<small>({{ $item->GHICHU }})</small>@endif</span></div>
                     @empty
-                        <p class="muted-label">Danh sách nguyên liệu chưa được cập nhật.</p>
+                        <p class="muted-label">Chưa có danh sách nguyên liệu.</p>
                     @endforelse
                 </section>
             </div>

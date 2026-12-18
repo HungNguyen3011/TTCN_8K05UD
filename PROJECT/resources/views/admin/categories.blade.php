@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Quản lý danh mục | Bếp Nhà</title>@vite(['resources/css/app.css', 'resources/js/app.js'])</head>
-<body>@include('partials.header')<main class="container recipe-section admin-page"><div class="page-heading"><p class="eyebrow">QUẢN TRỊ</p><h1>Quản lý danh mục</h1><p class="admin-page-description">Tạo và cập nhật danh mục dùng để phân loại công thức.</p></div>
+<body>@include('partials.header')<main class="container recipe-section admin-page"><div class="page-heading"><p class="eyebrow">QUẢN TRỊ</p><h1>Quản lý danh mục</h1><p class="admin-page-description">Thêm hoặc sửa danh mục công thức.</p></div>
 @if (session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if ($errors->any())<div role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 <section class="admin-form-card"><h2>Thêm danh mục</h2><form method="POST" action="{{ route('admin.categories.store') }}">@csrf<label>Tên danh mục<input name="TENDANHMUC" maxlength="100" required></label><label>Mô tả<textarea name="MOTA" rows="3"></textarea></label><button type="submit">Thêm danh mục</button></form></section>

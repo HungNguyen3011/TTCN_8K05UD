@@ -19,7 +19,7 @@
             <div class="home-hero-copy">
                 <p class="eyebrow">GÓC BẾP CỘNG ĐỒNG</p>
                 <h1>Nấu ngon mỗi ngày, cùng nhau chia sẻ.</h1>
-                <p class="home-hero-description">Khám phá công thức từ những căn bếp thật và những người yêu nấu ăn.</p>
+                <p class="home-hero-description">Tìm công thức theo tên món hoặc nguyên liệu bạn có sẵn.</p>
                 <strong class="home-search-label">Hôm nay bạn muốn nấu gì?</strong>
                 <form id="bo-loc" class="home-search-form" action="{{ route('home') }}#cong-thuc" method="GET">
                     @if ($showAll)<input type="hidden" name="all" value="1">@endif

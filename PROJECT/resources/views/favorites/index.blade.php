@@ -9,7 +9,7 @@
 <body>
     @include('partials.header')
     <main class="container recipe-section admin-page">
-        <div class="page-heading"><p class="eyebrow">TÀI KHOẢN</p><h1>Công thức đã lưu</h1><p class="admin-page-description">Những món bạn đánh dấu để tìm lại sau.</p></div>
+        <div class="page-heading"><p class="eyebrow">TÀI KHOẢN</p><h1>Công thức đã lưu</h1></div>
         <div class="recipe-grid">
             @forelse ($recipes as $recipe)
                 <article class="recipe-card">
@@ -19,7 +19,7 @@
                     </a>
                 </article>
             @empty
-                <p class="empty-state">Danh sách đã lưu đang trống.</p>
+                <p class="empty-state">Bạn chưa lưu công thức nào.</p>
             @endforelse
         </div>
         {{ $recipes->links() }}
