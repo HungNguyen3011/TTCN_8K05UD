@@ -21,7 +21,7 @@
 
         @if (isset($version) && $version->HINHANH)
             <p>Ảnh hiện tại</p>
-            <img class="recipe-image current-recipe-image" src="{{ asset($version->HINHANH) }}" alt="Ảnh {{ $version->TENCONGTHUC }}">
+            <img class="recipe-image current-recipe-image" src="{{ str_starts_with($version->HINHANH, 'storage/') ? route('recipes.owned-image', $recipe, false) : asset($version->HINHANH) }}" alt="Ảnh {{ $version->TENCONGTHUC }}">
         @endif
         @if ($errors->any())
             <div class="form-alert" role="alert"><strong>Hãy kiểm tra lại thông tin:</strong><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
@@ -70,7 +70,7 @@
                             @if (!empty($step['source_id']))<input type="hidden" name="steps[{{ $i }}][source_id]" value="{{ $step['source_id'] }}">@endif
                             <label>Tiêu đề<input name="steps[{{ $i }}][title]" value="{{ old("steps.$i.title", $step['title'] ?? '') }}" placeholder="Ví dụ: Sơ chế nguyên liệu" required maxlength="150"></label>
                             <label>Nội dung<textarea name="steps[{{ $i }}][content]" rows="4" placeholder="Mô tả cách thực hiện" required>{{ old("steps.$i.content", $step['content'] ?? '') }}</textarea></label>
-                            <label>Ảnh minh họa<input type="file" name="steps[{{ $i }}][image]" accept="image/jpeg,image/png,image/webp">@if (!empty($step['image']))<small>Đã có ảnh. Chọn ảnh mới nếu muốn thay.</small><img class="recipe-step-preview" data-existing-step-image src="{{ asset($step['image']) }}" alt="Ảnh minh họa bước {{ $i + 1 }}">@endif</label>
+                            <label>Ảnh minh họa<input type="file" name="steps[{{ $i }}][image]" accept="image/jpeg,image/png,image/webp">@if (!empty($step['image']))<small>Đã có ảnh. Chọn ảnh mới nếu muốn thay.</small><img class="recipe-step-preview" data-existing-step-image src="{{ str_starts_with($step['image'], 'storage/') ? route('recipes.owned-image', [$recipe, $step['source_id']], false) : asset($step['image']) }}" alt="Ảnh minh họa bước {{ $i + 1 }}">@endif</label>
                             <button class="button-quiet" type="button" data-remove-row>Xóa</button>
                         </fieldset>
                     @endforeach

@@ -61,7 +61,7 @@
                         <article class="home-recipe-card">
                             <div class="home-recipe-image-wrap">
                                 <a href="{{ route('recipes.show', $recipe) }}" aria-label="Xem {{ $recipe->TENCONGTHUC }}">
-                                    @if ($recipe->HINHANH)<img class="home-recipe-image" data-recipe-morph-image="{{ route('recipes.show', $recipe, false) }}" src="{{ asset($recipe->HINHANH) }}" alt="{{ $recipe->TENCONGTHUC }}" loading="lazy">@else<div class="home-recipe-image home-recipe-image-empty">Chưa có ảnh</div>@endif
+                                    @if ($recipe->HINHANH)<img class="home-recipe-image" data-recipe-morph-image="{{ route('recipes.show', $recipe, false) }}" src="{{ str_starts_with($recipe->HINHANH, 'storage/') ? route('recipes.image', $recipe->MACONGTHUC, false) : asset($recipe->HINHANH) }}" alt="{{ $recipe->TENCONGTHUC }}" loading="lazy">@else<div class="home-recipe-image home-recipe-image-empty">Chưa có ảnh</div>@endif
                                 </a>
                                 <span class="home-recipe-tag">{{ $recipe->category?->TENDANHMUC ?? 'Công thức' }}</span>
                                 @auth

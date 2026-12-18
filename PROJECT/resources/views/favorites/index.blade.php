@@ -14,7 +14,7 @@
             @forelse ($recipes as $recipe)
                 <article class="recipe-card">
                     <a href="{{ route('recipes.show', $recipe) }}">
-                        @if ($recipe->HINHANH)<img class="recipe-image" src="{{ asset($recipe->HINHANH) }}" alt="Ảnh {{ $recipe->TENCONGTHUC }}">@else<div class="recipe-image-placeholder">Chưa có ảnh</div>@endif
+                        @if ($recipe->HINHANH)<img class="recipe-image" src="{{ str_starts_with($recipe->HINHANH, 'storage/') ? route('recipes.image', $recipe->MACONGTHUC, false) : asset($recipe->HINHANH) }}" alt="Ảnh {{ $recipe->TENCONGTHUC }}">@else<div class="recipe-image-placeholder">Chưa có ảnh</div>@endif
                         <div class="recipe-content"><p>{{ $recipe->category?->TENDANHMUC }}</p><h2>{{ $recipe->TENCONGTHUC }}</h2><p>{{ $recipe->MOTA ?: 'Chưa có mô tả.' }}</p><p>{{ $recipe->THOIGIANAU ?? '—' }} phút · {{ $recipe->DOKHO ?? 'Chưa cập nhật độ khó' }}</p></div>
                     </a>
                 </article>

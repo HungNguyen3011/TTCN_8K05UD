@@ -15,6 +15,7 @@ use App\Http\Controllers\MyReportController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RecipeImageController;
 use App\Http\Controllers\RecipeInteractionController;
 use App\Http\Controllers\RecipeModerationController;
 use App\Http\Controllers\RecipeReportController;
@@ -27,6 +28,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/cong-thuc/tao-moi', [RecipeSubmissionController::class, 'create'])->middleware(['auth', 'account.read-only'])->name('recipes.create');
+Route::get('/anh/cong-thuc/{recipe}/{stepId?}', [RecipeImageController::class, 'published'])
+    ->whereNumber(['recipe', 'stepId'])->name('recipes.image');
 Route::get('/cong-thuc/{recipe}', [RecipeVersionController::class, 'show'])->whereNumber('recipe')->name('recipes.show');
 
 Route::middleware('guest')->group(function (): void {
@@ -50,6 +53,8 @@ Route::middleware(['auth', 'account.read-only'])->group(function (): void {
     Route::get('/tai-khoan/ho-so', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/tai-khoan/ho-so', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/yeu-thich', [FavoriteController::class, 'index'])->name('favorites.index');
+    Route::get('/tai-khoan/anh/cong-thuc/{recipe}/{stepId?}', [RecipeImageController::class, 'owned'])
+        ->whereNumber(['recipe', 'stepId'])->name('recipes.owned-image');
     Route::get('/tai-khoan/cong-thuc', [MyRecipeController::class, 'index'])->name('recipes.mine');
     Route::get('/tai-khoan/bao-cao', [MyReportController::class, 'index'])->name('reports.mine');
     Route::get('/khieu-nai/tao/{decisionId}', [AppealController::class, 'create'])->name('appeals.create');

@@ -62,7 +62,7 @@
                     @endphp
                     <article class="profile-recipe-card">
                         @if($recipe->HINHANH)
-                            <img class="profile-recipe-image" src="{{ asset($recipe->HINHANH) }}" alt="Ảnh {{ $recipe->TENCONGTHUC }}" loading="lazy">
+                            <img class="profile-recipe-image" src="{{ str_starts_with($recipe->HINHANH, 'storage/') ? route('recipes.owned-image', $recipe->MACONGTHUC, false) : asset($recipe->HINHANH) }}" alt="Ảnh {{ $recipe->TENCONGTHUC }}" loading="lazy">
                         @else
                             <div class="profile-recipe-image profile-recipe-image-empty" aria-label="Công thức chưa có ảnh"><span>Chưa có ảnh</span></div>
                         @endif

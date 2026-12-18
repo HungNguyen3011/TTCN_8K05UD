@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $version->TENCONGTHUC }} | Bếp Nhà</title>
-    @if ($version->HINHANH)<link rel="preload" as="image" href="{{ asset($version->HINHANH) }}">@endif
+    @if ($version->HINHANH)<link rel="preload" as="image" href="{{ str_starts_with($version->HINHANH, 'storage/') ? route('recipes.image', $recipe, false) : asset($version->HINHANH) }}">@endif
     @include('partials.recipe-morph')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -28,7 +28,7 @@
                         <p>{{ $version->MOTA ?: 'Chưa có mô tả cho công thức này.' }}</p>
                     </header>
                     @if ($version->HINHANH)
-                        <img class="recipe-detail-image" data-recipe-morph-detail="{{ route('home', [], false) }}" data-recipe-morph-image="{{ route('recipes.show', $recipe, false) }}" src="{{ asset($version->HINHANH) }}" alt="{{ $version->TENCONGTHUC }}">
+                        <img class="recipe-detail-image" data-recipe-morph-detail="{{ route('home', [], false) }}" data-recipe-morph-image="{{ route('recipes.show', $recipe, false) }}" src="{{ str_starts_with($version->HINHANH, 'storage/') ? route('recipes.image', $recipe, false) : asset($version->HINHANH) }}" alt="{{ $version->TENCONGTHUC }}">
                     @else
                         <div class="recipe-detail-image recipe-detail-image-empty" role="img" aria-label="Chưa có ảnh minh họa">Chưa có ảnh minh họa</div>
                     @endif
@@ -86,7 +86,7 @@
                     @forelse ($version->steps as $step)
                         <article class="recipe-detail-step">
                             <span class="recipe-step-number">{{ str_pad((string) $step->THUTU, 2, '0', STR_PAD_LEFT) }}</span>
-                            <div><h3>{{ $step->TIEUDE }}</h3><p>{{ $step->NOIDUNG }}</p>@if($step->HINHANH)<img class="recipe-detail-step-image" src="{{ asset($step->HINHANH) }}" alt="Minh họa {{ $step->TIEUDE }}">@endif</div>
+                            <div><h3>{{ $step->TIEUDE }}</h3><p>{{ $step->NOIDUNG }}</p>@if($step->HINHANH)<img class="recipe-detail-step-image" src="{{ str_starts_with($step->HINHANH, 'storage/') ? route('recipes.image', [$recipe, $step->MAPHIENBANBUOC], false) : asset($step->HINHANH) }}" alt="Minh họa {{ $step->TIEUDE }}">@endif</div>
                         </article>
                     @empty
                         <p class="muted-label">Các bước chế biến chưa được cập nhật.</p>
